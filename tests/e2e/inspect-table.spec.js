@@ -605,3 +605,27 @@ test('walking speed is fixed at 3 mph, with no slider, also for older saves', as
   await open(page, { keepStorage: true });
   expect(await hub(page, () => __hub.S.walk)).toBe(3);
 });
+
+test('Inspect zooms to the building in the perspective view too', async ({ page }) => {
+  await open(page);
+  await page.click('#camTog');
+  await settle(page);
+  expect(await hub(page, () => __hub.cam().ortho)).toBe(false);
+  const dist = () =>
+    hub(page, () => {
+      const c = __hub.cam();
+      return Math.hypot(c.pos[0] - c.target[0], c.pos[1] - c.target[1], c.pos[2] - c.target[2]);
+    });
+  const before = await dist();
+  await tapRoof(page, 4, 4);
+  expect(await hub(page, () => __hub.sel && __hub.sel.kind)).toBe('b');
+  const after = await dist();
+  expect(after).toBeLessThan(before / 3);
+  // the view centres on the building
+  const { c, wb } = await hub(page, () => {
+    const b = __hub.B.find((x) => x.fk === __hub.sel.fk && x.start === __hub.sel.start);
+    return { c: __hub.cam().target, wb: b.wb };
+  });
+  const cx = (Math.min(...wb.map((w) => w[0])) + Math.max(...wb.map((w) => w[1]))) / 2;
+  expect(Math.abs(c[0] - cx)).toBeLessThan(1);
+});

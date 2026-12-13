@@ -385,10 +385,19 @@ export function focusSel() {
   app.ctl.target.add(d);
   app.cam.position.add(d);
   if (one) faceView(L[0].face);
+  // the selection fills the same share of the view in both cameras: about ext × 1.6 ft of height
+  const ext = one ? top * 0.82 : Math.max(a[1] - a[0], a[5] - a[4], a[3]) * 1.4;
   if (app.cam === ocam) {
-    const ext = one ? top * 0.82 : Math.max(a[1] - a[0], a[5] - a[4], a[3]) * 1.4;
     app.cam.zoom = clamp((ocam.top - ocam.bottom) / ext / 1.6, 1, 40);
     app.cam.updateProjectionMatrix();
+  } else {
+    // perspective: move along the line of sight to the distance where that height fits the view
+    const off = app.cam.position.clone().sub(app.ctl.target),
+      dist = (ext * 0.8) / Math.tan(THREE.MathUtils.degToRad(app.cam.fov / 2));
+    if (off.lengthSq() > 1) {
+      off.setLength(clamp(dist, 80, off.length()));
+      app.cam.position.copy(app.ctl.target).add(off);
+    }
   }
   app.ctl.update();
   // the dimensions pick their sides from the new view
