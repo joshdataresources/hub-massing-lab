@@ -1153,6 +1153,12 @@ const pv=new THREE.Vector3();
  $('tags').hidden=S.tool==='eye';for(let j=0;j<tags.length;j++){const e=tagEls[j];if(!e)continue;pv.copy(tags[j].p).project(cam);if(pv.z>1||pv.z<-1){e.hidden=true;continue}e.hidden=false;e.style.left=((pv.x+1)/2*VW)+'px';e.style.top=((1-pv.y)/2*VH)+'px'}
  for(let j=0;j<labels.length;j++){const e=labelEls[j];if(!e)continue;pv.copy(labels[j].p).project(cam);if(pv.z>1||pv.z<-1){e.hidden=true;continue}e.hidden=false;e.style.left=((pv.x+1)/2*VW)+'px';e.style.top=((1-pv.y)/2*VH)+'px'}
  }catch(e){if(!window.__le){window.__le=1;console.error(e)}}})();
+/* test hook: read-only views for automated tests. Changes nothing. */
+window.__hub={get S(){return S},get G(){return G},get B(){return B},get sel(){return sel},get busy(){return pend||!!pendPlace||!!dragB},
+ cam(){return{pos:cam.position.toArray(),target:ctl.target.toArray(),zoom:cam.zoom,ortho:cam===ocam}},
+ screen(x,y,z){const v=new THREE.Vector3(x,y,z).project(cam),r=renderer.domElement.getBoundingClientRect();return{x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}},
+ lotPoint(fk,lot,v){const F=G.faces[fk],s=G.faceSizes[fk];if(!F||!s)return null;const n=s.reduce((a,c)=>a+c,0),uw=F.len/n,p=F.pt((lot+.5)*uw,v==null?S.lotD/2:v);return{x:p[0],z:p[1]}},
+ blockCenter(i,k){return{x:G.bx[i]+G.L/2,z:G.bz[k]+G.D/2}}};
 }
 </script>
 
