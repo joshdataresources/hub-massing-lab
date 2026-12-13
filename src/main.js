@@ -1,3 +1,4 @@
+import './styles/index.css';
 import './three-global.js';
 import * as m_util from './util.js';
 import * as m_state_defaults from './state/defaults.js';

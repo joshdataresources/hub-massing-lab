@@ -1,0 +1,22 @@
+/* Building details card, flyout grid, primary button, panel header, board stats. */
+.hchip{pointer-events:none;transform:none!important;z-index:6}
+.mini{position:absolute;left:16px;top:80px;width:320px;max-height:min(72%,600px);display:flex;flex-direction:column;overflow:hidden;padding:0;z-index:4}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 10px 10px 16px;border-bottom:1px solid var(--hair);font:600 15px/22px Inter,sans-serif;flex:none}
+.mini .card.mcard{background:none;border:0;border-radius:0;padding:12px 16px 16px;margin:0;overflow-y:auto;flex:1;min-height:0}
+.mcard{background:none;border:0;padding:0;margin:0}
+.mclose{flex:none;width:28px;height:28px;border:0;border-radius:6px;background:var(--soft);color:var(--mute);cursor:pointer;font:600 16px/1 Inter,sans-serif}
+.mclose:hover{color:var(--ink)}
+.addpop .addgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.addpop #addMode{margin-top:10px;max-width:340px}
+.btn.primary{background:var(--brand);color:#fff;border-color:transparent}
+.btn.primary:hover{background:var(--brand-d)}
+.panel{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:400px;overflow-y:auto;padding:16px;scrollbar-width:thin}
+.phead{position:sticky;top:-16px;z-index:3;margin:-16px -16px 8px;padding:12px 16px 10px;background:color-mix(in srgb,var(--surface) 55%,transparent);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);border-bottom:1px solid var(--hair);border-radius:16px 16px 0 0}
+.phead h1{font:600 15px/22px Inter,sans-serif;margin:0;opacity:.9}
+.phead .eyebrow{margin:0}
+.stats{border-top:0;margin-bottom:8px}
+.ssum{flex:1;text-align:right;font:500 12px/16px Inter,sans-serif;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 8px}
+.kpi{background:var(--soft);border:1px solid var(--hair);border-radius:8px;padding:12px}
+.kpi b{display:block;font:700 28px/36px Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi span{display:block;font:600 11px/16px Inter,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:var(--mute)}
