@@ -1,4 +1,5 @@
 import { app } from '../app.js';
+import { KEY } from './defaults.js';
 
 /**
  * Older saves set the floors that fill the whole lot as 'g' (ground floor) or 'c' (commercial floors).
@@ -25,6 +26,12 @@ export function init() {
     app.S.water = true;
     app.S.waterSides = 'sides';
   }
+  // Layered became the default setback with points. Saves from before then carried Ignore, the old
+  // default, so they move to Layered once. A save made since keeps whatever was picked.
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (raw && !('ptsSetbackV' in raw)) app.S.ptsSetback = 'layered';
+  } catch (e) {}
   // Walking speed is fixed at 3 mph. Older saves may have another speed.
   app.S.walk = 3;
   // Inspect always isolates and measures now. Older saves may have them off.

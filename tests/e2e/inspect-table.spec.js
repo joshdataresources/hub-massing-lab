@@ -359,7 +359,8 @@ test('points setback: Single, Layered and Ignore place the floors above the cap'
     'Layered',
     'Ignore',
   ]);
-  await expect(page.locator('#ctrls [aria-label="Setback with points"] [data-v="ignore"]')).toHaveAttribute(
+  // Layered is the default
+  await expect(page.locator('#ctrls [aria-label="Setback with points"] [data-v="layered"]')).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -386,6 +387,8 @@ test('points setback: Single, Layered and Ignore place the floors above the cap'
       },
       id,
     );
+  await page.click('#ctrls [aria-label="Setback with points"] [data-v="ignore"]');
+  await settle(page);
   const ig = await read();
   expect(ig.above).toEqual([ig.d]);
   await page.click('#ctrls [aria-label="Setback with points"] [data-v="single"]');
@@ -628,4 +631,26 @@ test('Inspect zooms to the building in the perspective view too', async ({ page 
   });
   const cx = (Math.min(...wb.map((w) => w[0])) + Math.max(...wb.map((w) => w[1]))) / 2;
   expect(Math.abs(c[0] - cx)).toBeLessThan(1);
+});
+
+test('saves from before Layered was the default move to Layered once, later picks stay', async ({ page }) => {
+  await open(page);
+  expect(await hub(page, () => __hub.S.ptsSetback)).toBe('layered');
+  // an older save: Ignore, from when it was the default, and no marker
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('hub-massing-lab-v2'));
+    s.ptsSetback = 'ignore';
+    delete s.ptsSetbackV;
+    localStorage.setItem('hub-massing-lab-v2', JSON.stringify(s));
+  });
+  await page.reload();
+  await open(page, { keepStorage: true });
+  expect(await hub(page, () => __hub.S.ptsSetback)).toBe('layered');
+  // Ignore picked now stays Ignore after a reload
+  await page.click('[data-tab="massing"]');
+  await page.click('#ctrls [aria-label="Setback with points"] [data-v="ignore"]');
+  await settle(page);
+  await page.reload();
+  await open(page, { keepStorage: true });
+  expect(await hub(page, () => __hub.S.ptsSetback)).toBe('ignore');
 });

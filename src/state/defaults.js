@@ -37,7 +37,9 @@ export const DEF = {
   swFN: [120, 90, 60],
   swFW: [200, 160, 100],
   pts: 6,
-  ptsSetback: 'ignore',
+  ptsSetback: 'layered',
+  // marks a save made since Layered became the default (see migrate.js)
+  ptsSetbackV: 1,
   cornerUp: 20,
   addType: 'mixed',
   elev: {},
