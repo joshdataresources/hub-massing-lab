@@ -1,5 +1,5 @@
 import { app } from '../app.js';
-import { rebuild } from '../legacy.js';
+import { rebuild } from '../scene/build.js';
 import { clamp } from '../util.js';
 
 export function setBo(b, o) {

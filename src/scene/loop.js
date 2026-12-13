@@ -1,0 +1,122 @@
+import THREE from '../three-global.js';
+import { app } from '../app.js';
+import { centerXY, interXY } from '../layout/hub.js';
+import { pinsEl, renderPins } from '../legacy.js';
+import { computeAnchor, selRect } from './highlight.js';
+import { ocam, renderer, scene } from './renderer.js';
+import { $, clamp } from '../util.js';
+
+export const pv = new THREE.Vector3();
+
+export function init() {
+  (function loop() {
+    requestAnimationFrame(loop);
+    try {
+      app.ctl.update();
+      renderer.render(scene, app.cam);
+      renderPins();
+      pinsEl.hidden = app.S.tool === 'eye';
+      if (!pinsEl.hidden)
+        [...pinsEl.children].forEach((el) => {
+          const q =
+            el.dataset.kind === 'center'
+              ? centerXY()
+              : app.S.stations && app.S.stations[+el.dataset.idx]
+                ? interXY(app.S.stations[+el.dataset.idx])
+                : null;
+          if (!q) return;
+          pv.set(q[0], 1, q[1]).project(app.cam);
+          el.hidden = pv.z > 1 || pv.z < -1;
+          el.style.left = ((pv.x + 1) / 2) * app.VW + 'px';
+          el.style.top = ((1 - pv.y) / 2) * app.VH + 'px';
+        });
+      const mini = $('mini');
+      if (!mini.hidden) {
+        const an =
+          app.sel && (app.sel.kind === 'station' || app.sel.kind === 'center') ? computeAnchor() : app.miniAnchor;
+        if (false) {
+          const mw = mini.offsetWidth,
+            mh = mini.offsetHeight,
+            R = selRect(an),
+            maxL = app.VW - mw - 436,
+            maxT = Math.max(64, app.VH - mh - 16);
+          let l,
+            t = clamp((R[1] + R[3]) / 2 - mh / 2, 64, maxT);
+          if (R[2] + 20 <= maxL) l = R[2] + 20;
+          else if (R[0] - mw - 20 >= 16) l = R[0] - mw - 20;
+          else {
+            l = clamp((R[0] + R[2]) / 2 - mw / 2, 16, Math.max(16, maxL));
+            t = R[1] - mh - 20 >= 64 ? R[1] - mh - 20 : R[3] + 20 <= maxT ? R[3] + 20 : maxT;
+          }
+          mini.style.left = l + 'px';
+          mini.style.top = t + 'px';
+        }
+      }
+      $('dims').hidden = app.S.tool === 'eye';
+      for (let j = 0; j < app.dimsL.length; j++) {
+        const e = app.dimEls[j];
+        if (!e) continue;
+        pv.copy(app.dimsL[j].p).project(app.cam);
+        if (pv.z > 1 || pv.z < -1) {
+          e.hidden = true;
+          continue;
+        }
+        e.hidden = false;
+        e.style.left = ((pv.x + 1) / 2) * app.VW + 'px';
+        e.style.top = ((1 - pv.y) / 2) * app.VH + 'px';
+      }
+      {
+        const near =
+          app.cam === ocam
+            ? (ocam.top - ocam.bottom) / ocam.zoom < 1400
+            : app.cam.position.distanceTo(app.ctl.target) < 1800;
+        $('labels').hidden = !near || app.S.tool === 'eye';
+        app.selG.children.forEach((o) => {
+          if (o.userData.meas) o.visible = near;
+        });
+      }
+      {
+        const mh = $('mini').hidden;
+        if ($('rulesMod').hidden !== !mh) $('rulesMod').hidden = !mh;
+        const zl =
+          app.sel && app.sel.kind === 'blk'
+            ? 'Zoom to block'
+            : app.sel && app.sel.kind === 'row'
+              ? 'Zoom to row'
+              : 'Zoom to building';
+        if ($('mzoom').textContent !== zl) $('mzoom').textContent = zl;
+      }
+      $('tags').hidden = app.S.tool === 'eye';
+      for (let j = 0; j < app.tags.length; j++) {
+        const e = app.tagEls[j];
+        if (!e) continue;
+        pv.copy(app.tags[j].p).project(app.cam);
+        if (pv.z > 1 || pv.z < -1) {
+          e.hidden = true;
+          continue;
+        }
+        e.hidden = false;
+        e.style.left = ((pv.x + 1) / 2) * app.VW + 'px';
+        e.style.top = ((1 - pv.y) / 2) * app.VH + 'px';
+      }
+      for (let j = 0; j < app.labels.length; j++) {
+        const e = app.labelEls[j];
+        if (!e) continue;
+        pv.copy(app.labels[j].p).project(app.cam);
+        if (pv.z > 1 || pv.z < -1) {
+          e.hidden = true;
+          continue;
+        }
+        e.hidden = false;
+        e.style.left = ((pv.x + 1) / 2) * app.VW + 'px';
+        e.style.top = ((1 - pv.y) / 2) * app.VH + 'px';
+      }
+    } catch (e) {
+      if (!window.__le) {
+        window.__le = 1;
+        console.error(e);
+      }
+    }
+  })();
+  /* test hook: read-only views for automated tests. Changes nothing. */
+}

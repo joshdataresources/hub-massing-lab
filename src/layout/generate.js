@@ -1,9 +1,9 @@
 import { app } from '../app.js';
 import { centerXY } from './hub.js';
-import { acc, colKey, gbox, obox, pushBox } from '../legacy.js';
 import { RI, defSizes, defType } from '../rules/lots.js';
 import { massing } from '../rules/massing.js';
 import { pickSF } from '../rules/storefronts.js';
+import { acc, colKey, gbox, obox, pushBox } from '../scene/accum.js';
 import { rnd } from '../state/random.js';
 import { ghosting, inSel } from '../state/selection.js';
 
