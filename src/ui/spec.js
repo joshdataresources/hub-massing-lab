@@ -34,9 +34,14 @@ export const SPEC = [
     u: '× 3 blocks',
   },
   {
-    k: 'water',
-    l: 'Waterfront edge',
-    type: 'chk',
+    k: 'waterSides',
+    l: 'Water',
+    type: 'seg',
+    opts: [
+      ['none', 'None'],
+      ['west', 'West side'],
+      ['all', 'All sides'],
+    ],
   },
   {
     h: 'Infill',

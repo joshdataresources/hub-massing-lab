@@ -14,6 +14,7 @@ export function readColors() {
     '--park',
     '--tree',
     '--water',
+    '--base',
     '--dash',
     '--edge',
     '--g0',

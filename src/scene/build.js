@@ -5,6 +5,7 @@ import { layout } from '../layout/grid.js';
 import { blockHasEmpty, emptyBlock } from '../layout/groups.js';
 import { interXY } from '../layout/hub.js';
 import { gbox } from './accum.js';
+import { size } from './cameras.js';
 import { clearGroup, geom, lineSeg } from './geometry.js';
 import { highlight } from './highlight.js';
 import { C, floorTex } from './materials.js';
@@ -25,7 +26,11 @@ export function build() {
   app.S.colorBy = app.S.zv ? 'use' : 'ring';
   app.S.overlay = 'none';
   app.hovKey = '';
+  app.S.water = app.S.waterSides !== 'none';
   layout();
+  // water on all sides widens what Fit frames
+  if (app.lastWaterAll !== undefined && app.lastWaterAll !== (app.S.waterSides === 'all')) size();
+  app.lastWaterAll = app.S.waterSides === 'all';
   clearGroup(app.world);
   scene.remove(app.world);
   app.world = new THREE.Group();
@@ -45,9 +50,24 @@ export function build() {
   app.blockH = Array(app.G.nbx * app.G.nbz).fill(0);
   const W = app.G.W,
     Z = app.G.Z;
+  // The board sits on a base like a physical model, under the land and the water. Its depth, 3% of
+  // the board's longer side, is a look, not a measurement. Water reaches 520 ft out from the edge.
+  const ws = app.S.waterSides,
+    reach = WATER_REACH,
+    BASE = Math.max(40, Math.round(0.03 * Math.max(W, Z))),
+    wx0 = ws === 'none' ? -W / 2 : -W / 2 - reach,
+    wx1 = ws === 'all' ? W / 2 + reach : W / 2,
+    wz0 = ws === 'all' ? -Z / 2 - reach : -Z / 2,
+    wz1 = ws === 'all' ? Z / 2 + reach : Z / 2;
   gbox(-W / 2, W / 2, -Z / 2, Z / 2, -14, 0, 'street');
+  gbox(wx0, wx1, wz0, wz1, -BASE, -14, 'base');
+  if (ws === 'all') {
+    gbox(wx0, -W / 2, wz0, wz1, -14, -2, 'water');
+    gbox(W / 2, wx1, wz0, wz1, -14, -2, 'water');
+    gbox(-W / 2, W / 2, wz0, -Z / 2, -14, -2, 'water');
+    gbox(-W / 2, W / 2, Z / 2, wz1, -14, -2, 'water');
+  } else if (ws === 'west') gbox(-W / 2 - reach, -W / 2, -Z / 2, Z / 2, -14, -2, 'water');
   if (app.S.water) {
-    gbox(-W / 2 - 520, -W / 2, -Z / 2, Z / 2, -14, -2, 'water');
     for (let q = 1; q < 6; q++) {
       const zc = -Z / 2 + (q * Z) / 6;
       gbox(-W / 2 - 300, -W / 2, zc - 22, zc + 22, -14, -0.5, 'street');
@@ -344,6 +364,8 @@ export function build() {
     focusSel();
   }
 }
+
+export const WATER_REACH = 520;
 
 export function focusSel() {
   const L = selList();

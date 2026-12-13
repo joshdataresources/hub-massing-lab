@@ -489,3 +489,87 @@ test('every commercial floor has a use picker per bay, shown on the board', asyn
   await settle(page);
   expect(await hub(page, (s) => __hub.S.sf[`${s.fk}:${s.start}:2:0`], id)).toBeUndefined();
 });
+
+// extents of a ground layer, from the geometry the board was drawn with
+const extent = (page, k) =>
+  hub(
+    page,
+    (k) => {
+      const A = __hub.app.gaccs.get(k);
+      if (!A) return null;
+      const r = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9];
+      for (let i = 0; i < A.p.length; i += 3) {
+        r[0] = Math.min(r[0], A.p[i]);
+        r[1] = Math.max(r[1], A.p[i]);
+        r[2] = Math.min(r[2], A.p[i + 1]);
+        r[3] = Math.max(r[3], A.p[i + 1]);
+        r[4] = Math.min(r[4], A.p[i + 2]);
+        r[5] = Math.max(r[5], A.p[i + 2]);
+      }
+      return r.map(Math.round);
+    },
+    k,
+  );
+
+test('the board sits on a base, and water can be on no side, the west side or all sides', async ({ page }) => {
+  await open(page);
+  const seg = '#ctrls [aria-label="Water"]';
+  await expect(page.locator(`${seg} button`)).toHaveText(['None', 'West side', 'All sides']);
+  await expect(page.locator(`${seg} [data-v="west"]`)).toHaveAttribute('aria-pressed', 'true');
+  const { W, Z } = await hub(page, () => ({ W: __hub.app.G.W, Z: __hub.app.G.Z }));
+  const r = 520;
+  // the base runs under the land and the water, 3% of the board's longer side deep
+  const base = await extent(page, 'base');
+  expect(base[2]).toBe(-Math.round(0.03 * Math.max(W, Z)));
+  expect(base[2]).toBeLessThan(-100);
+  expect(await extent(page, 'water')).toEqual([
+    Math.round(-W / 2 - r),
+    Math.round(-W / 2),
+    -14,
+    -2,
+    Math.round(-Z / 2),
+    Math.round(Z / 2),
+  ]);
+  await page.click(`${seg} [data-v="all"]`);
+  await settle(page);
+  expect(await hub(page, () => [__hub.S.waterSides, __hub.S.water])).toEqual(['all', true]);
+  expect(await extent(page, 'water')).toEqual([
+    Math.round(-W / 2 - r),
+    Math.round(W / 2 + r),
+    -14,
+    -2,
+    Math.round(-Z / 2 - r),
+    Math.round(Z / 2 + r),
+  ]);
+  const b2 = await extent(page, 'base');
+  expect([b2[0], b2[1], b2[4], b2[5]]).toEqual([
+    Math.round(-W / 2 - r),
+    Math.round(W / 2 + r),
+    Math.round(-Z / 2 - r),
+    Math.round(Z / 2 + r),
+  ]);
+  await page.click('#fit');
+  await parkPointer(page);
+  await settle(page);
+  await expect(page).toHaveScreenshot('water-all-sides.png');
+  await page.click(`${seg} [data-v="none"]`);
+  await settle(page);
+  expect(await hub(page, () => [__hub.S.waterSides, __hub.S.water])).toEqual(['none', false]);
+  expect(await extent(page, 'water')).toBe(null);
+  const b3 = await extent(page, 'base');
+  expect([b3[0], b3[1]]).toEqual([Math.round(-W / 2), Math.round(W / 2)]);
+});
+
+test('an older save with the waterfront off loads with no water', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('hub-massing-lab-v2'));
+    s.water = false;
+    delete s.waterSides;
+    localStorage.setItem('hub-massing-lab-v2', JSON.stringify(s));
+  });
+  await page.reload();
+  await open(page, { keepStorage: true });
+  expect(await hub(page, () => [__hub.S.waterSides, __hub.S.water])).toEqual(['none', false]);
+  await expect(page.locator('#ctrls [aria-label="Water"] [data-v="none"]')).toHaveAttribute('aria-pressed', 'true');
+});

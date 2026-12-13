@@ -83,7 +83,8 @@ export function size() {
   renderer.setSize(w, h, false);
   pcam.aspect = a;
   pcam.updateProjectionMatrix();
-  const span = 0.707 * (app.G.W + app.G.Z);
+  // the board, and the water around it when it is on every side (WATER_REACH in build.js)
+  const span = 0.707 * (app.G.W + app.G.Z + (app.S.waterSides === 'all' ? 4 * 520 : 0));
   let f = Math.max(span / (2 * a), span * 0.27 + 260) * 1.06;
   const free = w - 88 - 384,
     px = w > 760 ? (384 - 88) / 2 : 0;

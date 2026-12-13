@@ -12,6 +12,9 @@ export function init() {
   app.S.tool = 'inspect';
   if (app.S.open && app.S.open['Lots and streets'] === undefined) app.S.open['Lots and streets'] = true;
   // Inspect always isolates and measures now. Older saves may have them off.
+  // Water was one switch for the west side. A save with it off has no water.
+  if (app.S.water === false && app.S.waterSides === 'west') app.S.waterSides = 'none';
+  app.S.water = app.S.waterSides !== 'none';
   app.S.isolate = true;
   app.S.measure = true;
   app.S.rearFromR = [0, 1, 2].map((r) => fullLotFloors((app.S.rearFromR || [])[r], (app.S.comFl || [])[r]));

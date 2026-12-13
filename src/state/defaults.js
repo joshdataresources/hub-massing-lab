@@ -21,6 +21,8 @@ export const DEF = {
   street: 60,
   avenue: 80,
   water: true,
+  // 'none', 'west' or 'all'. water stays in step with it: true unless 'none'.
+  waterSides: 'west',
   walk: 3,
   swMode: 'mult',
   mN: [2, 1.5, 1],
