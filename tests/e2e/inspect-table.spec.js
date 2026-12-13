@@ -151,3 +151,26 @@ test('Ring rules has narrow and wide columns for each ring', async ({ page }) =>
   await parkPointer(page);
   await expect(page).toHaveScreenshot('ring-rules-columns.png');
 });
+
+test('a reload always starts on Inspect, even after using another tool', async ({ page }) => {
+  await open(page);
+  for (const t of ['one', 'zone', 'block']) {
+    await page.click(`[data-rt="${t}"]`);
+    await settle(page);
+    await page.reload();
+    await open(page, { keepStorage: true });
+    expect(await hub(page, () => __hub.S.tool)).toBe('inspect');
+    await expect(page.locator('[data-rt="inspect"]')).toHaveAttribute('aria-pressed', 'true');
+  }
+});
+
+test('Ring rules inputs are right-justified, one-per-ring values sit under Wide', async ({ page }) => {
+  await open(page);
+  await page.click('#ringBtn');
+  const right = (sel) => page.locator(sel).evaluate((e) => Math.round(e.getBoundingClientRect().right));
+  for (const r of [0, 1, 2]) {
+    const wide = await right(`#rtb2 [data-d="capW"][data-r="${r}"]`);
+    for (const k of ['minWallR', 'stepMinR', 'rearR', 'rearFromR', 'comFl', 'minLotSF', 'lotsMax'])
+      expect(Math.abs((await right(`#rtb2 [data-d="${k}"][data-r="${r}"]`)) - wide)).toBeLessThanOrEqual(1);
+  }
+});
