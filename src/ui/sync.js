@@ -95,15 +95,19 @@ export function syncUI(skip) {
             : app.S.addType === 'hold'
               ? 'A holdout keeps an existing 2 to 3 story building that does not redevelop.'
               : '';
+  // The Block tool can also make a whole block Existing: row houses outside the rings.
+  const bm = app.blockMode && app.S.tool === 'custom';
+  $('rpickT').textContent = bm ? 'Zone for the block' : 'Ring for the block';
   $('rpick').innerHTML = [
     ['auto', 'Walk time'],
     ['r1', 'Ring 1'],
     ['r2', 'Ring 2'],
     ['r3', 'Ring 3'],
+    ...(bm ? [['ex', 'Existing']] : []),
   ]
     .map(
       ([v, l]) =>
-        `<button data-rp="${v}" aria-pressed="${app.S.addRing === v}">${v === 'auto' ? '' : `<span class="sw" style="background:var(--z${v[1]})"></span>`}${l}</button>`,
+        `<button data-rp="${v}" aria-pressed="${app.S.addRing === v}">${v === 'auto' ? '' : `<span class="sw" style="background:var(${v === 'ex' ? '--row' : `--z${v[1]}`})"></span>`}${l}</button>`,
     )
     .join('');
   const am = ['inspect', 'zone', 'street', 'custom', 'stn'].includes(app.S.tool);
@@ -133,7 +137,7 @@ export function syncUI(skip) {
       : app.oneMode && app.S.tool === 'custom' && AREA[app.S.addType]
         ? 'Pick how much of the block it takes, then tap a block. It replaces the lots it covers.'
         : app.blockMode && app.S.tool === 'custom'
-          ? 'Tap a block to build it out with the ring rules: a full row of buildings on every frontage. Pick Walk time to let the hub center set the ring, or pick a ring for the block.'
+          ? 'Tap a block to build it out with the ring rules: a full row of buildings on every frontage. Pick Walk time to let the hub center set the ring, or pick a ring for the block. Pick Existing for a block of row houses outside the rings.'
           : app.oneMode && app.S.tool === 'custom'
             ? `Tap any lot to place one mixed-use building. Its smallest lot is ${fmt(app.S.minLotSF[0])} sq ft in Ring 1 (${RLOTS.r1} lots), ${fmt(app.S.minLotSF[1])} in Ring 2 (${RLOTS.r2}) and ${fmt(app.S.minLotSF[2])} in Ring 3 (${RLOTS.r3}). Change these in Ring rules. Pick Walk time to let the hub center set the ring, or pick a ring for the block. Tapping a full block clears it first.`
             : app.S.tool === 'street' && app.streetMode

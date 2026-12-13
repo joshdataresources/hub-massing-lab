@@ -174,3 +174,34 @@ test('Ring rules inputs are right-justified, one-per-ring values sit under Wide'
       expect(Math.abs((await right(`#rtb2 [data-d="${k}"][data-r="${r}"]`)) - wide)).toBeLessThanOrEqual(1);
   }
 });
+
+test('Block tool can make a whole block Existing row houses, outside the rings', async ({ page }) => {
+  await open(page);
+  await page.click('[data-rt="block"]');
+  await settle(page);
+  await expect(page.locator('#rpickT')).toHaveText('Zone for the block');
+  await expect(page.locator('#rpick button')).toHaveText(['Walk time', 'Ring 1', 'Ring 2', 'Ring 3', 'Existing']);
+  await page.click('#rpick [data-rp="ex"]');
+  expect(await hub(page, () => __hub.S.addRing)).toBe('ex');
+  // the pointer stays on the menu: moving it over the board folds the menu away
+  await expect(page.locator('#addPop')).toHaveScreenshot('block-existing-menu.png');
+  // block 4,4 is Ring 1 with buildings, so the app asks first
+  await tapRoof(page, 4, 4);
+  await expect(page.locator('#ringWarn')).toBeVisible();
+  await expect(page.locator('#wConv')).toHaveText('Rebuild the block as Existing');
+  await page.click('#wConv');
+  await settle(page);
+  expect(await hub(page, () => __hub.S.zones[4 * 9 + 4])).toBe('ex');
+  const types = await hub(page, () => [...new Set(__hub.B.filter((b) => b.i === 4 && b.k === 4).map((b) => b.type))]);
+  expect(types).toEqual(['exist']);
+  // the Building tool places single buildings in a ring, so it does not offer Existing
+  await page.click('[data-rt="one"]');
+  await settle(page);
+  expect(await hub(page, () => __hub.S.addRing)).toBe('auto');
+  await expect(page.locator('#rpickT')).toHaveText('Ring for the block');
+  await expect(page.locator('#rpick [data-rp="ex"]')).toHaveCount(0);
+  // and the attribute table stops counting the block as Ring 1
+  await page.click('#tableBtn');
+  const r1 = await hub(page, () => __hub.S.zones.filter((z) => z === 'r1').length);
+  await expect(page.locator('#attrBody tr').nth(0).locator('td').nth(1)).toHaveText(String(r1));
+});

@@ -135,6 +135,8 @@ export function init3() {
     app.oneMode = a === 'one';
     app.blockMode = a === 'block';
     if (app.oneMode && (app.S.addType === 'park' || app.S.addType === 'vac')) app.S.addType = 'mixed';
+    // Existing is a whole block of row houses, so the Building tool only offers rings
+    if (!app.blockMode && app.S.addRing === 'ex') app.S.addRing = 'auto';
     app.S.tool = app.oneMode || app.blockMode ? 'custom' : a;
     app.sel = null;
     syncUI();

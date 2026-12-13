@@ -142,8 +142,9 @@ export function hoverNow(e) {
         take = RLOTS[rz] || 1;
       chip = `Ring ${rz[1]}, ${take} lot${take > 1 ? 's' : ''}${app.S.addRing === 'auto' ? ' by walk time' : ''}`;
       const onB = !app.blockMode && bld && bld.fk && bld.i === i && bld.k === k && blockHasEmpty(i, k) ? bld : null;
+      const ex = app.blockMode && app.S.addRing === 'ex';
       if (app.blockMode) {
-        chip = `Ring ${rz[1]} block, built by ring rules`;
+        chip = ex ? 'Existing block, row houses outside the rings' : `Ring ${rz[1]} block, built by ring rules`;
         key = 'B' + i + ',' + k;
         cur = 'pointer';
         const y = 1.6,
@@ -156,7 +157,7 @@ export function hoverNow(e) {
             ],
           ];
         draw = () => {
-          addFill(Q, C['z' + rz[1]], 0.3);
+          addFill(Q, ex ? C.row : C['z' + rz[1]], 0.3);
           addLoop(Q, HC.hi, 1, true);
         };
       } else {
