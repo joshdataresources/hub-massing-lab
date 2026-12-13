@@ -1,7 +1,7 @@
 import { app } from '../app.js';
-import { syncUI } from '../legacy.js';
 import { rebuild } from '../scene/build.js';
 import { fitView } from '../scene/cameras.js';
+import { syncUI } from '../ui/sync.js';
 import { $ } from '../util.js';
 
 export function setClear(o) {

@@ -1,0 +1,242 @@
+import { app } from '../app.js';
+import { build, rebuild } from '../scene/build.js';
+import { fitView } from '../scene/cameras.js';
+import { highlight } from '../scene/highlight.js';
+import { renderDims, renderTags } from '../scene/overlays.js';
+import { SF } from '../state/catalog.js';
+import { DEF, SITES } from '../state/defaults.js';
+import { save } from '../state/save.js';
+import { card } from './building-card.js';
+import { SPEC, TAG } from './spec.js';
+import { syncUI } from './sync.js';
+import { $, clamp, copy, fmt } from '../util.js';
+
+export function tagH(s) {
+  return s.t || s.n
+    ? `<div class="tag">${s.t ? `<em class="${TAG[s.t][0]}">${TAG[s.t][1]}</em>` : ''}${s.n || ''}</div>`
+    : '';
+}
+
+export function ctrlH(s, i) {
+  if (s.rnd)
+    return `<div class="btns" style="margin-top:4px"><button class="btn primary" id="rnd">Randomize</button></div><p class="note">Redraws which sites rebuild, their heights and how lots are assembled.</p>`;
+  if (s.mix)
+    return `<div class="scroll"><table class="rt"><thead><tr><th>Type</th><th>Weight</th><th>Share</th><th>On board</th></tr></thead><tbody id="mixb"></tbody></table></div>`;
+  if (s.note) return `<p class="note" style="margin:4px 0 6px">${s.note}</p>`;
+  if (s.ring)
+    return `<div class="scroll"><table class="rt"><thead><tr><th></th><th>Ring 1<br>5 min</th><th>Ring 2<br>10 min</th><th>Ring 3<br>20 min</th></tr></thead><tbody id="rtb"></tbody><tbody id="rtd"></tbody></table></div><p class="note" style="margin:4px 0 4px" id="rtn"></p>`;
+  if (s.type === 'chk')
+    return `<div class="row"><label for="c-${s.k}">${s.l}</label><input type="checkbox" id="c-${s.k}" data-i="${i}">${tagH(s)}</div>`;
+  if (s.type === 'sel')
+    return `<div class="row"><label for="c-${s.k}">${s.l}</label><select id="c-${s.k}" data-i="${i}">${s.opts.map((o) => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>${tagH(s)}</div>`;
+  if (s.type === 'seg')
+    return `<div class="row"><span>${s.l}</span><span></span><div class="seg" role="group" aria-label="${s.l}">${s.opts.map((o) => `<button data-i="${i}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>${tagH(s)}</div>`;
+  return `<div class="row"><label for="n-${s.k}">${s.l}</label><span class="num"><input type="number" inputmode="decimal" id="n-${s.k}" data-i="${i}" min="${s.min}" max="${s.max}" step="${s.st}">${s.u}</span><input type="range" id="c-${s.k}" data-i="${i}" min="${s.min}" max="${s.max}" step="${s.st}" aria-label="${s.l}">${tagH(s)}</div>`;
+}
+
+export function renderCtrls() {
+  let h = '',
+    open = false;
+  SPEC.forEach((s, i) => {
+    if (s.h) {
+      if (open) h += '</div></details>';
+      h += `<details class="acc" data-sec="${s.h}" ${app.S.open[s.h] ? 'open' : ''}><summary>${s.h}</summary><div class="body">`;
+      open = true;
+      return;
+    }
+    h += ctrlH(s, i);
+  });
+  if (open) h += '</div></details>';
+  $('ctrls').innerHTML = h;
+  $('ctrls')
+    .querySelectorAll('details.acc')
+    .forEach((d) =>
+      d.addEventListener('toggle', () => {
+        app.S.open[d.dataset.sec] = d.open;
+        save();
+      }),
+    );
+}
+
+export function mixRows() {
+  const mb = $('mixb');
+  if (!mb || mb.contains(document.activeElement)) return;
+  const tot = SF.reduce((x, t) => x + Math.max(0, +app.S.mix[t[0]] || 0), 0);
+  mb.innerHTML = SF.map(
+    (t) =>
+      `<tr><td><span class="sw" style="background:${t[2]};display:inline-block;vertical-align:-1px;margin-right:6px"></span>${t[1]}</td><td><input type="number" inputmode="decimal" data-m="${t[0]}" min="0" step="1" value="${app.S.mix[t[0]]}" aria-label="${t[1]} weight"></td><td>${tot ? Math.round((Math.max(0, +app.S.mix[t[0]] || 0) / tot) * 100) : 0}%</td><td>${fmt(app.boardSF[t[0]] || 0)}</td></tr>`,
+  ).join('');
+}
+
+export function rtDefs() {
+  const d = [
+    ['mN', 'Narrow street multiple', 0.05],
+    ['mW', 'Wide street multiple', 0.05],
+  ];
+  if (app.S.swMode === 'fixed')
+    d.push(['swFN', 'Street wall, narrow street, ft', 5], ['swFW', 'Street wall, wide street, ft', 5]);
+  d.push(
+    [
+      app.S.comMode === 'pct' ? 'comPct' : 'comFl',
+      app.S.comMode === 'pct' ? 'Commercial share, %' : 'Commercial floors',
+      1,
+    ],
+    ['minLotSF', 'Smallest lot per building, sq ft', 500],
+    ['lotsMax', 'Most lots per building', 1],
+    ['hold', 'Holdouts, %', 5],
+  );
+  return d;
+}
+
+export function ringRows() {
+  const RH = rtDefs()
+    .map(
+      ([k, l, st]) =>
+        `<tr><td>${l}</td>${[0, 1, 2].map((r) => `<td><input type="number" inputmode="decimal" data-a="${k}" data-r="${r}" step="${st}" min="0" value="${app.S[k][r]}" aria-label="${l}, Ring ${r + 1}"></td>`).join('')}</tr>`,
+    )
+    .join('');
+  $('rtb').innerHTML = RH;
+  $('rtn').innerHTML =
+    `<span class="pill t-rule">your rule</span>multiples and commercial floors. <span class="pill t-ph">placeholder</span>${app.S.swMode === 'fixed' ? 'fixed street walls, ' : ''}lots per building and holdouts.`;
+}
+
+export function ringDer() {
+  const sw = (w, m) => Math.round(clamp(w, 60, 100) * m),
+    aw = app.S.avenue >= 75,
+    rows = [];
+  if (app.S.swMode === 'mult')
+    rows.push(
+      ['Street wall, narrow', (r) => sw(app.S.street, app.S.mN[r]) + ' ft'],
+      ['Street wall, wide', (r) => sw(app.S.avenue, aw ? app.S.mW[r] : app.S.mN[r]) + ' ft'],
+    );
+  rows.push(
+    ['Cap, narrow / wide', (r) => `${app.S.capN[r]} / ${app.S.capW[r]}`],
+    ['Slope, narrow / wide', (r) => `${app.S.slopeN[r]} / ${app.S.slopeW[r]}`],
+  );
+  $('rtd').innerHTML = rows
+    .map(([l, f]) => `<tr class="der"><td>${l}</td>${[0, 1, 2].map((r) => `<td>${f(r)}</td>`).join('')}</tr>`)
+    .join('');
+}
+
+export let ctr;
+
+export function init1() {
+  renderCtrls();
+}
+
+export function init2() {
+  $('rnd').onclick = () => {
+    app.S.seed = (app.S.seed % 9973) + 1;
+    app.S.groups = {};
+    app.sel = null;
+    rebuild();
+  };
+  $('statsAcc').open = !!app.S.open.Stats;
+  $('statsAcc').addEventListener('toggle', () => {
+    app.S.open.Stats = $('statsAcc').open;
+    save();
+  });
+  ctr = $('mods');
+  ['input', 'change'].forEach((t) => $('mini').addEventListener(t, (e) => e.stopPropagation()));
+  ctr.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.dataset.m) {
+      const v = parseFloat(t.value);
+      if (isNaN(v)) return;
+      app.S.mix[t.dataset.m] = Math.max(0, v);
+      rebuild();
+      return;
+    }
+    if (t.dataset.a) {
+      const v = parseFloat(t.value);
+      if (isNaN(v)) return;
+      app.S[t.dataset.a][+t.dataset.r] = Math.max(0, v);
+      if (t.dataset.a === 'minLotSF' || t.dataset.a === 'lotsMax') app.S.groups = {};
+      ringDer();
+      rebuild();
+      return;
+    }
+    const s = SPEC[+t.dataset.i];
+    if (!s || !s.k) return;
+    if (s.type === 'chk') app.S[s.k] = t.checked;
+    else if (s.type === 'sel') {
+      app.S[s.k] = t.value;
+      if (s.k === 'site' && SITES[t.value]) {
+        Object.assign(app.S, SITES[t.value]);
+        app.S.groups = {};
+      }
+    } else {
+      const v = parseFloat(t.value);
+      if (isNaN(v)) return;
+      app.S[s.k] = clamp(v, s.min, s.max * 4);
+      if (['lotW', 'street', 'avenue'].includes(s.k)) app.S.site = 'custom';
+      if (['lotW', 'blockLen', 'lotD', 'secX', 'secZ'].includes(s.k)) app.S.groups = {};
+      if (s.k === 'secX' || s.k === 'secZ') {
+        app.S.zones = null;
+        app.S.areas = [];
+        app.S.station = null;
+        app.S.stations = null;
+        app.S.center = null;
+        app.S.centerAuto = true;
+        app.S.bo = {};
+        app.sel = null;
+      }
+    }
+    syncUI(t.type === 'number' ? t : null);
+    rebuild();
+  });
+  ctr.addEventListener('change', (e) => {
+    if (e.target.type === 'number' && !e.target.dataset.a) syncUI();
+  });
+  ctr.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-v]');
+    if (!b) return;
+    const s = SPEC[+b.dataset.i];
+    app.S[s.k] = b.dataset.v;
+    if (s.k === 'comMode' || s.k === 'swMode') ringRows();
+    syncUI();
+    rebuild();
+  });
+  $('scope').onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    app.S.scope = b.dataset.s;
+    app.sel = null;
+    syncUI();
+    if (app.S.isolate) rebuild();
+    else {
+      highlight();
+      card();
+    }
+  };
+  $('iso').onchange = (e) => {
+    app.S.isolate = e.target.checked;
+    if (app.S.isolate && app.sel) app.focusNext = true;
+    rebuild();
+  };
+  $('meas').onchange = (e) => {
+    app.S.measure = e.target.checked;
+    save();
+    highlight();
+  };
+  $('pal').onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    app.S.paint = b.dataset.p;
+    syncUI();
+  };
+  $('reset').onclick = () => {
+    app.S = copy(DEF);
+    app.sel = null;
+    syncUI();
+    build();
+    renderTags();
+    renderDims();
+    fitView();
+  };
+  $('shuffle').onclick = () => {
+    app.S.seed = (app.S.seed % 9973) + 1;
+    app.S.groups = {};
+    rebuild();
+  };
+}

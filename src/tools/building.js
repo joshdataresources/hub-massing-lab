@@ -2,12 +2,13 @@ import { app } from '../app.js';
 import { blockHasEmpty, emptyBlock, fillBlock } from '../layout/groups.js';
 import { ringOf } from '../layout/hub.js';
 import { areaAt, blockAt, isEmptyLot, lotAt } from '../layout/lookup.js';
-import { card, syncUI } from '../legacy.js';
 import { RLOTS } from '../rules/lots.js';
 import { rebuild } from '../scene/build.js';
 import { highlight } from '../scene/highlight.js';
 import { AREA, ZN } from '../state/catalog.js';
 import { addArea } from './features.js';
+import { card } from '../ui/building-card.js';
+import { syncUI } from '../ui/sync.js';
 import { $, clamp } from '../util.js';
 
 export const lotSel = (lt) => {

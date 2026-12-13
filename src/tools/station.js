@@ -1,11 +1,11 @@
 import { app } from '../app.js';
 import { layout } from '../layout/grid.js';
 import { autoZones, centerXY } from '../layout/hub.js';
-import { card } from '../legacy.js';
 import { rebuild } from '../scene/build.js';
 import { highlight } from '../scene/highlight.js';
 import { save } from '../state/save.js';
 import { cast } from './pointer.js';
+import { card } from '../ui/building-card.js';
 import { $ } from '../util.js';
 
 export function stationAt(e, ground) {

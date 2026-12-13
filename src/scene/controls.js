@@ -1,6 +1,6 @@
 import THREE from '../three-global.js';
 import { app } from '../app.js';
-import { tbtn } from '../legacy.js';
+import { tbtn } from '../ui/icons.js';
 
 export function cfgCtl() {
   app.ctl.enableDamping = true;

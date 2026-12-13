@@ -1,7 +1,6 @@
 import THREE from '../three-global.js';
 import { app } from '../app.js';
 import { blockAt, isEmptyLot, lotAt, nearStreet } from '../layout/lookup.js';
-import { card } from '../legacy.js';
 import { rebuild } from '../scene/build.js';
 import { streetView } from '../scene/cameras.js';
 import { highlight } from '../scene/highlight.js';
@@ -11,6 +10,7 @@ import { ghosting } from '../state/selection.js';
 import { customTap, lotSel } from './building.js';
 import { stationAt } from './station.js';
 import { paintAt, paintSeen } from './zones.js';
+import { card } from '../ui/building-card.js';
 import { clamp } from '../util.js';
 
 /* ---------- picking and painting ---------- */

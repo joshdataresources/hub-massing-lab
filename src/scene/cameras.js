@@ -1,8 +1,8 @@
 import THREE from '../three-global.js';
 import { app } from '../app.js';
-import { tbtn } from '../legacy.js';
 import { cfgCtl } from './controls.js';
 import { ocam, pcam, renderer, stage } from './renderer.js';
+import { tbtn } from '../ui/icons.js';
 import { $, clamp } from '../util.js';
 
 export function zoomBy(k) {
