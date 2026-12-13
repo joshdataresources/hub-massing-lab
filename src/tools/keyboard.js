@@ -2,7 +2,7 @@ import THREE from '../three-global.js';
 import { app } from '../app.js';
 import { zoomBy } from '../scene/cameras.js';
 import { ocam } from '../scene/renderer.js';
-import { setClear } from './clear.js';
+import { setClear, setReset } from './clear.js';
 import { $ } from '../util.js';
 
 export function init() {
@@ -13,6 +13,10 @@ export function init() {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Escape' && !$('clearPop').hidden) {
       setClear(false);
+      return;
+    }
+    if (e.key === 'Escape' && !$('resetPop').hidden) {
+      setReset(false);
       return;
     }
     if (

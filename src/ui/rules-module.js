@@ -1,15 +1,13 @@
 import { app } from '../app.js';
-import { build, rebuild } from '../scene/build.js';
-import { fitView } from '../scene/cameras.js';
+import { rebuild } from '../scene/build.js';
 import { highlight } from '../scene/highlight.js';
-import { renderDims, renderTags } from '../scene/overlays.js';
 import { SF } from '../state/catalog.js';
-import { DEF, SITES } from '../state/defaults.js';
+import { SITES } from '../state/defaults.js';
 import { save } from '../state/save.js';
 import { card } from './building-card.js';
-import { SPEC, TAG } from './spec.js';
+import { SPEC, TABS, TAG } from './spec.js';
 import { syncUI } from './sync.js';
-import { $, clamp, copy, fmt } from '../util.js';
+import { $, clamp, fmt } from '../util.js';
 
 export function tagH(s) {
   return s.t || s.n
@@ -18,8 +16,6 @@ export function tagH(s) {
 }
 
 export function ctrlH(s, i) {
-  if (s.rnd)
-    return `<div class="btns" style="margin-top:4px"><button class="btn primary" id="rnd">Randomize</button></div><p class="note">Redraws which sites rebuild, their heights and how lots are assembled.</p>`;
   if (s.mix)
     return `<div class="scroll"><table class="rt"><thead><tr><th>Type</th><th>Weight</th><th>Share</th><th>On board</th></tr></thead><tbody id="mixb"></tbody></table></div>`;
   if (s.note) return `<p class="note" style="margin:4px 0 6px">${s.note}</p>`;
@@ -34,28 +30,44 @@ export function ctrlH(s, i) {
   return `<div class="row"><label for="n-${s.k}">${s.l}</label><span class="num"><input type="number" inputmode="decimal" id="n-${s.k}" data-i="${i}" min="${s.min}" max="${s.max}" step="${s.st}">${s.u}</span><input type="range" id="c-${s.k}" data-i="${i}" min="${s.min}" max="${s.max}" step="${s.st}" aria-label="${s.l}">${tagH(s)}</div>`;
 }
 
+/** Settings tabs and Display rows, all rendered once. Only the current tab shows. */
 export function renderCtrls() {
-  let h = '',
+  const panes = {};
+  let tab = null,
     open = false;
   SPEC.forEach((s, i) => {
     if (s.h) {
-      if (open) h += '</div></details>';
-      h += `<details class="acc" data-sec="${s.h}" ${app.S.open[s.h] ? 'open' : ''}><summary>${s.h}</summary><div class="body">`;
-      open = true;
+      if (open) panes[tab] += '</section>';
+      tab = s.tab;
+      panes[tab] = panes[tab] || '';
+      open = tab !== 'display';
+      if (open)
+        panes[tab] +=
+          `<section class="psec" data-sec="${s.h}"${s.when ? ` data-when="${s.when}"` : ''}><h3>${s.h}</h3>`;
       return;
     }
-    h += ctrlH(s, i);
+    panes[tab] += ctrlH(s, i);
   });
-  if (open) h += '</div></details>';
-  $('ctrls').innerHTML = h;
-  $('ctrls')
-    .querySelectorAll('details.acc')
-    .forEach((d) =>
-      d.addEventListener('toggle', () => {
-        app.S.open[d.dataset.sec] = d.open;
-        save();
-      }),
-    );
+  if (open) panes[tab] += '</section>';
+  $('ptabs').innerHTML = TABS.map(
+    ([k, l]) => `<button role="tab" data-tab="${k}" aria-controls="pane-${k}">${l}</button>`,
+  ).join('');
+  $('ctrls').innerHTML = TABS.map(
+    ([k]) => `<div class="tabpane" id="pane-${k}" role="tabpanel" data-tab="${k}">${panes[k] || ''}</div>`,
+  ).join('');
+  $('dispCtrls').innerHTML = panes.display || '';
+}
+
+/** Shows the current tab, and sections that depend on a display switch. */
+export function syncTabs() {
+  if (!TABS.some(([k]) => k === app.S.ptab)) app.S.ptab = TABS[0][0];
+  document.querySelectorAll('#ptabs [data-tab]').forEach((b) => {
+    const on = b.dataset.tab === app.S.ptab;
+    b.setAttribute('aria-pressed', on);
+    b.setAttribute('aria-selected', on);
+  });
+  document.querySelectorAll('#ctrls .tabpane').forEach((p) => (p.hidden = p.dataset.tab !== app.S.ptab));
+  document.querySelectorAll('#ctrls [data-when]').forEach((sec) => (sec.hidden = !app.S[sec.dataset.when]));
 }
 
 export function mixRows() {
@@ -125,17 +137,14 @@ export function init1() {
 }
 
 export function init2() {
-  $('rnd').onclick = () => {
-    app.S.seed = (app.S.seed % 9973) + 1;
-    app.S.groups = {};
-    app.sel = null;
-    rebuild();
-  };
-  $('statsAcc').open = !!app.S.open.Stats;
-  $('statsAcc').addEventListener('toggle', () => {
-    app.S.open.Stats = $('statsAcc').open;
+  $('ptabs').onclick = (e) => {
+    const b = e.target.closest('[data-tab]');
+    if (!b) return;
+    app.S.ptab = b.dataset.tab;
+    syncTabs();
+    $('pscroll').scrollTop = 0;
     save();
-  });
+  };
   ctr = $('mods');
   ['input', 'change'].forEach((t) => $('mini').addEventListener(t, (e) => e.stopPropagation()));
   ctr.addEventListener('input', (e) => {
@@ -224,19 +233,5 @@ export function init2() {
     if (!b) return;
     app.S.paint = b.dataset.p;
     syncUI();
-  };
-  $('reset').onclick = () => {
-    app.S = copy(DEF);
-    app.sel = null;
-    syncUI();
-    build();
-    renderTags();
-    renderDims();
-    fitView();
-  };
-  $('shuffle').onclick = () => {
-    app.S.seed = (app.S.seed % 9973) + 1;
-    app.S.groups = {};
-    rebuild();
   };
 }

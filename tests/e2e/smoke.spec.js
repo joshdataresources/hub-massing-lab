@@ -1,4 +1,4 @@
-import { test, expect, open, settle, tapWorld, screen, fingerprint } from './fixtures.js';
+import { TARGET, test, expect, open, settle, tapWorld, screen, fingerprint } from './fixtures.js';
 
 const hub = (page, fn, arg) => page.evaluate(fn, arg);
 // Moves the pointer onto the side panel so no hover outline or chip is drawn on the board.
@@ -27,7 +27,7 @@ test('load and fit the board', async ({ page }) => {
   await parkPointer(page);
   await settle(page);
   expect(await hub(page, () => __hub.cam())).toMatchObject({ target: [0, 40, 0], zoom: 1, ortho: true });
-  await expect(page).toHaveScreenshot('load-fit.png');
+  if (TARGET === 'dist') await expect(page).toHaveScreenshot('load-fit.png');
 });
 
 test('place a building with the Building tool', async ({ page }) => {
@@ -40,7 +40,7 @@ test('place a building with the Building tool', async ({ page }) => {
   await expect(page.locator('#mtitle')).toHaveText('Mixed use');
   await parkPointer(page);
   await settle(page);
-  await expect(page).toHaveScreenshot('building-placed.png');
+  if (TARGET === 'dist') await expect(page).toHaveScreenshot('building-placed.png');
 });
 
 test('drag a selected building along its face without moving the camera', async ({ page }) => {
@@ -85,7 +85,7 @@ test('zoom to building', async ({ page }) => {
   again.target.forEach((v, j) => expect(Math.abs(v - cam.target[j])).toBeLessThan(0.01));
   await parkPointer(page);
   await settle(page);
-  await expect(page).toHaveScreenshot('zoom-to-building.png');
+  if (TARGET === 'dist') await expect(page).toHaveScreenshot('zoom-to-building.png');
 });
 
 test('place a park at half a block, then tap it again to remove it', async ({ page }) => {
@@ -161,7 +161,7 @@ test('Ring rules: edit, drawings update, Submit changes the board', async ({ pag
   await expect(page.locator('#rdState')).toHaveText('Same as the board');
   await expect(page.locator('#rdOK')).toBeDisabled();
   await parkPointer(page);
-  await expect(page).toHaveScreenshot('ring-rules-open.png');
+  if (TARGET === 'dist') await expect(page).toHaveScreenshot('ring-rules-open.png');
   const svg0 = await page.locator('#ringSvg').innerHTML();
   await page.fill('#rtb2 [data-d="capN"][data-r="0"]', '120');
   await expect(page.locator('#rdState')).toHaveText('Draft, not on the board yet');
@@ -205,7 +205,7 @@ test('Clear board', async ({ page }) => {
   expect(await hub(page, () => JSON.stringify([__hub.S.stations, __hub.S.av, __hub.S.st]))).toBe(st0);
   await parkPointer(page);
   await settle(page);
-  await expect(page).toHaveScreenshot('cleared.png');
+  if (TARGET === 'dist') await expect(page).toHaveScreenshot('cleared.png');
 });
 
 test('reload keeps state', async ({ page }) => {

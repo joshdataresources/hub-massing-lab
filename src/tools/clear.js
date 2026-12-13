@@ -1,8 +1,11 @@
 import { app } from '../app.js';
 import { rebuild } from '../scene/build.js';
+import { build } from '../scene/build.js';
 import { fitView } from '../scene/cameras.js';
+import { renderDims, renderTags } from '../scene/overlays.js';
+import { DEF } from '../state/defaults.js';
 import { syncUI } from '../ui/sync.js';
-import { $ } from '../util.js';
+import { $, copy } from '../util.js';
 
 export function setClear(o) {
   $('clearPop').hidden = !o;
@@ -13,12 +16,50 @@ export function setClear(o) {
   }
 }
 
+/** Reset asks first, like Clear, because it puts every setting and the board back to the start. */
+export function setReset(o) {
+  $('resetPop').hidden = !o;
+  $('clearScrim').hidden = !o;
+  if (o) {
+    $('addPop').hidden = true;
+    $('clearPop').hidden = true;
+    setTimeout(() => $('resetPop').querySelector('[data-reset="cancel"]').focus(), 0);
+  }
+}
+
+export function resetAll() {
+  app.S = copy(DEF);
+  app.sel = null;
+  syncUI();
+  build();
+  renderTags();
+  renderDims();
+  fitView();
+}
+
+export function shuffle() {
+  app.S.seed = (app.S.seed % 9973) + 1;
+  app.S.groups = {};
+  rebuild();
+}
+
 export function init1() {
-  $('clear').onclick = () => {
-    $('clearRow').hidden = !$('clearRow').hidden;
+  $('clear2').onclick = () => {
+    $('resetPop').hidden = true;
+    setClear($('clearPop').hidden);
   };
-  $('clear2').onclick = () => setClear($('clearPop').hidden);
-  $('clearScrim').onclick = () => setClear(false);
+  $('clearScrim').onclick = () => {
+    setClear(false);
+    setReset(false);
+  };
+  $('resetBtn').onclick = () => setReset($('resetPop').hidden);
+  $('resetPop').onclick = (e) => {
+    const b = e.target.closest('[data-reset]');
+    if (!b) return;
+    setReset(false);
+    if (b.dataset.reset === 'all') resetAll();
+  };
+  $('shuffleBtn').onclick = shuffle;
 }
 
 export function init2() {

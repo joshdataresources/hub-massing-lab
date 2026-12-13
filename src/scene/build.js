@@ -17,7 +17,7 @@ import { placeAt } from '../tools/building.js';
 import { card } from '../ui/building-card.js';
 import { legend } from '../ui/legend.js';
 import { mixRows } from '../ui/rules-module.js';
-import { $, clamp, fmt } from '../util.js';
+import { $, clamp } from '../util.js';
 
 export function build() {
   app.lastGh = ghosting();
@@ -318,11 +318,8 @@ export function build() {
   app.S.zones.forEach((z) => {
     if (z[0] === 'r') lot += app.G.L * app.G.D;
   });
-  $('k-ht').textContent = fmt(ht) + ' ft';
-  $('ssum').textContent = `${fmt(ht)} ft tallest, FAR ${lot ? (gfa / lot).toFixed(1) : '0'}, ${fmt(sf)} storefronts`;
-  $('k-far').textContent = lot ? (gfa / lot).toFixed(1) : '0';
-  $('k-sf').textContent = fmt(sf);
-  $('k-n').textContent = fmt(nb);
+  // Board stats are no longer shown. Kept here for tests and later use.
+  app.stats = { tallest: ht, far: lot ? gfa / lot : 0, storefronts: sf, newBuildings: nb };
   const R = Math.hypot(W, Z) * 0.58;
   sun.position.set(-R * 0.62, R * 1.15, R * 0.42);
   sun.target.position.set(0, 0, 0);

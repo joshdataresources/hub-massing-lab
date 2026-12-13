@@ -194,7 +194,8 @@
   background: rgba(15, 23, 42, 0.32);
   z-index: 89;
 }
-#clearPop {
+#clearPop,
+#resetPop {
   position: fixed !important;
   left: 50% !important;
   top: 50% !important;
@@ -207,18 +208,21 @@
   border-radius: 16px;
 }
 @media (min-width: 761px) {
-  body:not(.nomods) #clearPop {
+  body:not(.nomods) #clearPop,
+  body:not(.nomods) #resetPop {
     left: calc(50% - 148px) !important;
   }
 }
-#clearPop h2 {
+#clearPop h2,
+#resetPop h2 {
   margin: 0 0 8px;
   font:
     600 18px/24px Inter,
     sans-serif;
   color: var(--ink);
 }
-#clearPop p {
+#clearPop p,
+#resetPop p {
   margin: 0 0 16px;
   font:
     400 14px/20px Inter,
@@ -227,7 +231,8 @@
   text-transform: none;
   color: var(--mute);
 }
-#clearPop .cbtns {
+#clearPop .cbtns,
+#resetPop .cbtns {
   display: flex;
   justify-content: flex-end;
   gap: 8px;

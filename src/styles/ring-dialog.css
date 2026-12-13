@@ -138,8 +138,6 @@
   font:
     600 11px/16px Inter,
     sans-serif;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   color: var(--ink);
   padding-top: 12px;
   text-align: left;
@@ -163,8 +161,6 @@
   font:
     600 11px/16px Inter,
     sans-serif;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   color: var(--ink);
   margin: 16px 0 4px;
 }

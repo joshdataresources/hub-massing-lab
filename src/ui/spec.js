@@ -1,7 +1,9 @@
-/* ---------- panel ---------- */
+// Every control in the settings tabs and in Display. Headings set the tab (board, streets, massing, uses, display).
+// t tags the source: rule (your rule), ph (placeholder), nyc (NYC typical), data (your data).
 export const SPEC = [
   {
-    h: 'Lots and streets',
+    h: 'Site and grid',
+    tab: 'board',
   },
   {
     k: 'site',
@@ -32,6 +34,56 @@ export const SPEC = [
     u: '× 3 blocks',
   },
   {
+    k: 'water',
+    l: 'Waterfront edge',
+    type: 'chk',
+  },
+  {
+    h: 'Infill',
+    tab: 'board',
+  },
+  {
+    k: 'infill',
+    l: 'Show infill',
+    type: 'chk',
+    n: 'Off shows the board as it is today, every site as an existing row house',
+  },
+  {
+    k: 'infillPct',
+    l: 'Sites rebuilt',
+    min: 0,
+    max: 100,
+    st: 5,
+    u: '%',
+    t: 'ph',
+    n: 'Share of building sites rebuilt under the rules. The rest stay as they are today',
+  },
+  {
+    k: 'infillNear',
+    l: 'Sites near the hub center rebuild first',
+    type: 'chk',
+    t: 'ph',
+    n: 'A test assumption, not data',
+  },
+  {
+    h: 'Walksheds',
+    tab: 'board',
+  },
+  {
+    k: 'walk',
+    l: 'Walking speed',
+    min: 2,
+    max: 4,
+    st: 0.1,
+    u: 'mph',
+    t: 'ph',
+    n: 'A common planning assumption. Used by Station, Redraw rings',
+  },
+  {
+    h: 'Lots',
+    tab: 'streets',
+  },
+  {
     k: 'blockLen',
     l: 'Block length, avenue to avenue',
     min: 300,
@@ -60,6 +112,10 @@ export const SPEC = [
     u: 'ft',
     t: 'nyc',
     n: 'Block depth is two lots, back to back',
+  },
+  {
+    h: 'Streets',
+    tab: 'streets',
   },
   {
     k: 'street',
@@ -122,54 +178,8 @@ export const SPEC = [
     n: 'Schematic. A test value',
   },
   {
-    k: 'water',
-    l: 'Waterfront edge',
-    type: 'chk',
-  },
-  {
-    h: 'Infill',
-  },
-  {
-    k: 'infill',
-    l: 'Show infill',
-    type: 'chk',
-    n: 'Off shows the board as it is today, every site as an existing row house',
-  },
-  {
-    k: 'infillPct',
-    l: 'Sites rebuilt',
-    min: 0,
-    max: 100,
-    st: 5,
-    u: '%',
-    t: 'ph',
-    n: 'Share of building sites rebuilt under the rules. The rest stay as they are today',
-  },
-  {
-    k: 'infillNear',
-    l: 'Sites near the hub center rebuild first',
-    type: 'chk',
-    t: 'ph',
-    n: 'A test assumption, not data',
-  },
-  {
-    rnd: true,
-  },
-  {
-    h: 'Walksheds',
-  },
-  {
-    k: 'walk',
-    l: 'Walking speed',
-    min: 2,
-    max: 4,
-    st: 0.1,
-    u: 'mph',
-    t: 'ph',
-    n: 'A common planning assumption. Used by Station, Redraw rings',
-  },
-  {
     h: 'Street wall and height',
+    tab: 'massing',
   },
   {
     k: 'swMode',
@@ -236,7 +246,87 @@ export const SPEC = [
     n: '0 means no minimum. Smaller sites stop at the street wall',
   },
   {
+    h: 'Rear yard and setback',
+    tab: 'massing',
+  },
+  {
+    note: 'Minimum street wall, caps, slopes, setbacks and rear yards are set for each ring in Ring rules, at the top of this panel.',
+  },
+  {
+    h: 'Variety',
+    tab: 'massing',
+  },
+  {
+    k: 'varMin',
+    l: 'Shortest new building',
+    min: 20,
+    max: 100,
+    st: 5,
+    u: '% of allowed',
+    t: 'ph',
+    n: 'Each building takes a height between this and the full envelope',
+  },
+  {
+    k: 'ptsShare',
+    l: 'Buildings that use points',
+    min: 0,
+    max: 100,
+    st: 5,
+    u: '%',
+    t: 'ph',
+  },
+  {
+    h: 'Towers, Ring 1 only',
+    tab: 'massing',
+  },
+  {
+    k: 'tower',
+    l: 'Allow towers',
+    type: 'chk',
+    t: 'rule',
+    n: 'Towers only in the 5 min ring',
+  },
+  {
+    k: 'towerPct',
+    l: 'Tower footprint',
+    min: 10,
+    max: 50,
+    st: 5,
+    u: '% of lot',
+    t: 'rule',
+    n: '25% of the lot',
+  },
+  {
+    k: 'towerArea',
+    l: 'Lot area needed for a tower',
+    min: 0,
+    max: 40000,
+    st: 500,
+    u: 'sq ft',
+    t: 'ph',
+  },
+  {
+    k: 'towerShare',
+    l: 'Eligible buildings with a tower',
+    min: 0,
+    max: 100,
+    st: 5,
+    u: '%',
+    t: 'ph',
+  },
+  {
+    k: 'towerFl',
+    l: 'Tower floors above the building',
+    min: 0,
+    max: 40,
+    st: 1,
+    u: 'floors',
+    t: 'ph',
+    n: 'No tower limit is set in your rules yet',
+  },
+  {
     h: 'Floors and storefronts',
+    tab: 'uses',
   },
   {
     k: 'comMode',
@@ -318,7 +408,9 @@ export const SPEC = [
     t: 'ph',
   },
   {
-    h: 'Storefront mix',
+    h: 'Storefront types',
+    tab: 'uses',
+    when: 'sfo',
   },
   {
     note: 'Each ground-floor storefront gets a type, picked at random by these weights. Tap a building to set its storefronts by hand. The weights are placeholders, not data.',
@@ -327,95 +419,18 @@ export const SPEC = [
     mix: true,
   },
   {
-    h: 'Rear yard and setback',
-  },
-  {
-    note: 'Minimum street wall, caps, slopes, setbacks and rear yards are set for each ring in Ring rules, at the top of this panel.',
-  },
-  {
-    h: 'Variety',
-  },
-  {
-    k: 'varMin',
-    l: 'Shortest new building',
-    min: 20,
-    max: 100,
-    st: 5,
-    u: '% of allowed',
-    t: 'ph',
-    n: 'Each building takes a height between this and the full envelope',
-  },
-  {
-    k: 'ptsShare',
-    l: 'Buildings that use points',
-    min: 0,
-    max: 100,
-    st: 5,
-    u: '%',
-    t: 'ph',
-  },
-  {
-    h: 'Towers, Ring 1 only',
-  },
-  {
-    k: 'tower',
-    l: 'Allow towers',
-    type: 'chk',
-    t: 'rule',
-    n: 'Towers only in the 5 min ring',
-  },
-  {
-    k: 'towerPct',
-    l: 'Tower footprint',
-    min: 10,
-    max: 50,
-    st: 5,
-    u: '% of lot',
-    t: 'rule',
-    n: '25% of the lot',
-  },
-  {
-    k: 'towerArea',
-    l: 'Lot area needed for a tower',
-    min: 0,
-    max: 40000,
-    st: 500,
-    u: 'sq ft',
-    t: 'ph',
-  },
-  {
-    k: 'towerShare',
-    l: 'Eligible buildings with a tower',
-    min: 0,
-    max: 100,
-    st: 5,
-    u: '%',
-    t: 'ph',
-  },
-  {
-    k: 'towerFl',
-    l: 'Tower floors above the building',
-    min: 0,
-    max: 40,
-    st: 1,
-    u: 'floors',
-    t: 'ph',
-    n: 'No tower limit is set in your rules yet',
-  },
-  {
     h: 'Display',
+    tab: 'display',
   },
   {
     k: 'zv',
-    l: 'Zone volumes and use colours',
+    l: 'Zone volumes and use colors',
     type: 'chk',
-    n: 'Off shows every building in its ring tone',
   },
   {
     k: 'sfo',
-    l: 'Storefronts',
+    l: 'Storefront colors',
     type: 'chk',
-    n: 'Ground-floor storefronts in their type colours',
   },
   {
     k: 'outlines',
@@ -424,9 +439,16 @@ export const SPEC = [
   },
   {
     k: 'edgeDims',
-    l: 'Street and block dimensions on the board edge',
+    l: 'Street and block dimensions',
     type: 'chk',
   },
+];
+
+export const TABS = [
+  ['board', 'Board'],
+  ['streets', 'Lots and streets'],
+  ['massing', 'Massing'],
+  ['uses', 'Uses'],
 ];
 
 export const TAG = {

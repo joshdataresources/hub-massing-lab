@@ -2,7 +2,7 @@ import { app } from '../app.js';
 import { RLOTS } from '../state/derived.js';
 import { cfgCtl } from '../scene/controls.js';
 import { AREA, SHARES, ZCOL, ZN } from '../state/catalog.js';
-import { ringDer, ringRows } from './rules-module.js';
+import { ringDer, ringRows, syncTabs } from './rules-module.js';
 import { SPEC } from './spec.js';
 import { $, fmt } from '../util.js';
 
@@ -33,7 +33,7 @@ export function syncUI(skip) {
   document
     .querySelectorAll('#scope button')
     .forEach((b) => b.setAttribute('aria-pressed', b.dataset.s === app.S.scope));
-  $('scopeBox').hidden = app.S.tool !== 'inspect';
+  syncTabs();
   $('iso').checked = app.S.isolate;
   $('meas').checked = app.S.measure;
   $('pal').hidden = app.S.tool !== 'zone';

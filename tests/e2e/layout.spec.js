@@ -1,4 +1,4 @@
-import { test, expect, open, settle } from './fixtures.js';
+import { TARGET, test, expect, open, settle } from './fixtures.js';
 
 // First screen on a laptop and on an iPad: nothing cropped, panels stay inside the window.
 for (const [name, w, h] of [
@@ -24,6 +24,6 @@ for (const [name, w, h] of [
     });
     expect(out.bad).toEqual([]);
     expect(out.sw).toBeLessThanOrEqual(out.iw);
-    await expect(page).toHaveScreenshot(`first-screen-${name}.png`, { fullPage: true });
+    if (TARGET === 'dist') await expect(page).toHaveScreenshot(`first-screen-${name}.png`, { fullPage: true });
   });
 }

@@ -109,6 +109,7 @@ export const DEF = {
     vac: 1,
   },
   sf: {},
+  ptab: 'board',
   open: {
     'Lots and streets': true,
     Infill: true,
