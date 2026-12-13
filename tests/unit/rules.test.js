@@ -4,7 +4,7 @@
 import { describe, test, expect } from 'vitest';
 import { original } from './oracle.js';
 import { floorsFor, sumH } from '../../src/rules/floors.js';
-import { massing } from '../../src/rules/massing.js';
+import { alignRow, massing, wallOf } from '../../src/rules/massing.js';
 import { prof } from '../../src/rules/envelope.js';
 import { lotsFor, defSizes, defType } from '../../src/rules/lots.js';
 import { areaSnap } from '../../src/rules/areas.js';
@@ -234,6 +234,76 @@ describe('points setback: Single, Layered, Ignore', () => {
   test('corner buildings set the floors above the cap back from the side street too', () => {
     const { b, above } = at('layered', { endA: true });
     for (const q of above) expect(q.a0).toBe(b.u0 + b.d2);
+  });
+});
+
+describe('one street wall per row', () => {
+  // Three new buildings on one narrow street in Ring 1, with different heights and street walls of their own.
+  const mk = (o) => ({
+    r: 0,
+    W: 60,
+    wide: false,
+    endA: false,
+    endB: false,
+    pts: false,
+    tower: false,
+    type: 'mixed',
+    ...o,
+  });
+  const row = () => [
+    mk({ u0: 0, u1: 40, frac: 0, swFrac: 0.7 }),
+    mk({ u0: 40, u1: 100, frac: 1, swFrac: 1 }),
+    mk({ u0: 100, u1: 180, frac: 0.8, swFrac: 0.85 }),
+  ];
+  test('each building on its own: the walls differ', () => {
+    const { cfg } = run({}),
+      bs = row();
+    bs.forEach((b) => massing(cfg, b));
+    expect(new Set(bs.map((b) => b.swBuilt)).size).toBeGreaterThan(1);
+    for (const b of bs) expect(b.swRow).toBeUndefined();
+  });
+  test('the same floors build one wall, under the row share of the allowed wall', () => {
+    const { cfg } = run({}),
+      bs = row();
+    alignRow(cfg, bs, 0.85);
+    const sw = bs.map((b) => b.swBuilt),
+      h = 0.85 * wallOf(cfg, bs[0]).swA;
+    expect(new Set(sw).size).toBe(1);
+    expect(sw[0]).toBeLessThanOrEqual(h + 0.01);
+    expect(sw[0]).toBeGreaterThan(h - cfg.comH);
+  });
+  test('a building shorter than the wall rises to meet it', () => {
+    const { cfg } = run({}),
+      alone = row()[0],
+      bs = row();
+    massing(cfg, alone);
+    alignRow(cfg, bs, 1);
+    expect(alone.H).toBeLessThan(bs[0].swBuilt);
+    expect(bs[0].H).toBeGreaterThanOrEqual(bs[0].swBuilt);
+    expect(bs[0].swBuilt).toBe(bs[1].swBuilt);
+  });
+  test('a row across two rings stays under the lowest allowed wall and over the highest minimum', () => {
+    const { cfg } = run({}),
+      bs = [mk({ u0: 0, u1: 60, frac: 1, swFrac: 1 }), mk({ r: 1, u0: 60, u1: 120, frac: 1, swFrac: 1 })],
+      ws = bs.map((b) => wallOf(cfg, b));
+    alignRow(cfg, bs, 1);
+    const hi = Math.min(...ws.map((w) => w.swA));
+    for (const b of bs) {
+      expect(b.swRow).toBe(hi);
+      expect(b.swBuilt).toBeLessThanOrEqual(hi + 0.01);
+      expect(b.swBuilt).toBeGreaterThan(hi - cfg.comH);
+    }
+    alignRow(cfg, bs, 0);
+    expect(bs[0].swRow).toBe(Math.max(...ws.map((w) => Math.min(w.mw, w.swA))));
+  });
+  test('a different floor stack sits at most one floor under the wall, never above it', () => {
+    const { cfg } = run({}),
+      bs = [mk({ u0: 0, u1: 60, frac: 1, swFrac: 1 }), mk({ u0: 60, u1: 120, frac: 1, swFrac: 1, type: 'office' })];
+    alignRow(cfg, bs, 0.85);
+    for (const b of bs) {
+      expect(b.swBuilt).toBeLessThanOrEqual(b.swRow + 0.01);
+      expect(b.swBuilt).toBeGreaterThan(b.swRow - cfg.comH);
+    }
   });
 });
 

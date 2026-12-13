@@ -2,17 +2,45 @@
 import { floorsFor, sumH } from './floors.js';
 import { clamp } from '../util.js';
 
+/** The street wall a building may build: swA the allowed height, mw the ring's minimum wall, m the multiple. */
+export function wallOf(cfg, b) {
+  const r = b.r,
+    m = b.wide ? cfg.mW[r] : cfg.mN[r];
+  return {
+    m,
+    swA: cfg.swMode === 'fixed' ? (b.wide ? cfg.swFW : cfg.swFN)[r] : clamp(b.W, 60, 100) * m,
+    mw: cfg.minWallR[r],
+  };
+}
+
+/**
+ * One street wall for a row: the new buildings on one frontage build their walls to one height.
+ * fr is the row's share of the allowed wall. The height is that share of the lowest allowed wall in the
+ * row, at least the highest minimum wall, never above the lowest allowed wall. Each building builds the
+ * floors that fit under it, and a building shorter than the wall rises to meet it while its height limit
+ * allows. Buildings with the same floors match exactly. A different floor stack (a manufacturing floor,
+ * or a row across two rings) can sit up to one floor under the wall, never above it.
+ */
+export function alignRow(cfg, bs, fr) {
+  if (!bs.length) return;
+  const ws = bs.map((b) => wallOf(cfg, b)),
+    hi = Math.min(...ws.map((w) => w.swA)),
+    lo = Math.max(...ws.map((w) => Math.min(w.mw, w.swA))),
+    h = Math.min(hi, Math.max(lo, fr * hi));
+  for (const b of bs) {
+    b.swRow = h;
+    massing(cfg, b);
+  }
+}
+
 export function massing(cfg, b) {
   const r = b.r,
-    m = b.wide ? cfg.mW[r] : cfg.mN[r],
-    Wc = clamp(b.W, 60, 100),
+    { m, swA, mw } = wallOf(cfg, b),
     Ld = cfg.lotD,
     w = b.u1 - b.u0,
     area = w * Ld;
-  const swA = cfg.swMode === 'fixed' ? (b.wide ? cfg.swFW : cfg.swFN)[r] : Wc * m,
-    cap = (b.wide ? cfg.capW : cfg.capN)[r],
+  const cap = (b.wide ? cfg.capW : cfg.capN)[r],
     slope = Math.max(0.1, (b.wide ? cfg.slopeW : cfg.slopeN)[r]),
-    mw = cfg.minWallR[r],
     stp = cfg.stepMinR[r];
   const small = cfg.minAreaUp > 0 && area < cfg.minAreaUp,
     pts = b.pts && !small,
@@ -20,10 +48,14 @@ export function massing(cfg, b) {
     lim = small ? Math.min(swA, cap) : cap + (pts ? cfg.pts * 10 : 0) + cu;
   const fF = (n) => floorsFor(cfg, b.type, r, n, b.wide),
     tgt = Math.min(lim, Math.max(Math.min(mw, lim), lim * b.frac) + cu),
-    swT = Math.max(Math.min(mw, swA), swA * (b.swFrac || 1));
+    // swRow: the row's shared street wall, set by alignRow
+    row = b.swRow != null,
+    swT = row ? b.swRow : Math.max(Math.min(mw, swA), swA * (b.swFrac || 1));
   let n = 0;
   while (n < 300 && sumH(fF(n + 1)) <= tgt + 0.01) n++;
   while (n < 300 && sumH(fF(n)) < mw - 0.01 && sumH(fF(n + 1)) <= lim + 0.01) n++;
+  // in a row with one street wall, every building rises at least to the wall
+  if (row) while (n < 300 && sumH(fF(n + 1)) <= Math.min(swT, lim) + 0.01) n++;
   const cRear = cfg.cornerRear === 'none' && (b.endA || b.endB),
     rear = cRear ? 0 : Math.min(cfg.rearR[r], Ld - 15);
   // Floors above the cap (points, corner extra) and the setback slope:

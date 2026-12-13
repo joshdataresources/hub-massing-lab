@@ -1,4 +1,4 @@
-// Soft blue waves behind the board, drawn as a full-screen shader in the same WebGL view.
+// Soft blue waves behind the board, drawn as a full-screen shader in the same WebGL view. No lines.
 // They drift slowly, and hold still when the device asks for reduced motion.
 import THREE from '../three-global.js';
 import { app } from '../app.js';
@@ -12,13 +12,12 @@ void main() {
   gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
 
-// Layered sine waves blend two blues, with faint contour lines along the wave crests.
+// Layered sine waves blend two blues.
 const FS = `
 uniform float t;
 uniform float aspect;
 uniform vec3 a;
 uniform vec3 b;
-uniform vec3 c;
 varying vec2 vUv;
 void main() {
   vec2 p = vec2(vUv.x * aspect, vUv.y);
@@ -27,10 +26,6 @@ void main() {
           + 0.7 * sin(p.y * 3.4 - s * 1.1 + 1.6 * sin(p.x * 1.6 + s * 0.6))
           + 0.4 * sin((p.x + p.y) * 4.1 + s * 1.4);
   vec3 col = mix(a, b, smoothstep(-1.8, 1.8, w));
-  float q = w * 1.2;
-  float d = abs(fract(q) - 0.5);
-  float line = 1.0 - smoothstep(0.0, fwidth(q) * 1.5, d);
-  col = mix(col, c, line * 0.22);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -46,11 +41,9 @@ export function init() {
         aspect: { value: 1 },
         a: { value: new THREE.Color() },
         b: { value: new THREE.Color() },
-        c: { value: new THREE.Color() },
       },
       vertexShader: VS,
       fragmentShader: FS,
-      extensions: { derivatives: true },
       depthTest: false,
       depthWrite: false,
     }),
@@ -69,6 +62,5 @@ export function tickBackground() {
   if (C['wave-a']) {
     u.a.value.copy(C['wave-a']);
     u.b.value.copy(C['wave-b']);
-    u.c.value.copy(C['wave-c']);
   }
 }

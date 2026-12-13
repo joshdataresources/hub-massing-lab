@@ -69,3 +69,9 @@ Rename it "Storefront types". It is the table of placeholder weights that picks 
 - **A use for every commercial floor.** The building panel has a picker for each bay of each commercial floor, top floor first: a Ring 1 building with 3 commercial floors and 3 bays has 9. Floors above the ground start as upper commercial. Storefront colors shows the picks on the board, also on commercial floors set back above the street wall.
 - **Selected item panel.** A back arrow, then what is selected: Building, Row or Block. Zoom to building and Back to rules are gone. Inspect zooms on every tap.
 - **Ring rules** drops its attribute table, which repeated the inputs. Lots needed moved into the result rows. The table stays on the map under the Table button.
+
+## Fifth pass, 2026-12-13 (built)
+
+- **Ring defaults from your table.** Street wall multiple narrow 1.5, 1.25, 1 and wide 1.75, 1.25, 1. Min wall 60, 45, 30 ft. Commercial floors 3, 2, 0. The other rules were already on your values. Saves from before then move any value still on the old default, and keep values typed by hand.
+- **Street wall height: Same in each row or Each building.** A switch in the Massing tab, and in Ring rules under Whole board. Same in each row is the default. Every new building on a frontage builds its street wall to one height: the row's share of the lowest allowed wall in the row, at least the highest minimum wall. A shorter building rises to meet the wall. Buildings with the same floors match exactly. A different floor stack (the 18 ft manufacturing floor in Ring 3, or a row across two rings) can sit up to one floor under the wall, never above it. The building panel's street wall slider becomes Row street wall and moves the whole row.
+- **Background.** The contour lines in the blue background are gone. The soft blue waves stay.

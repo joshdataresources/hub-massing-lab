@@ -32,14 +32,19 @@ export const DEF = {
   // walking speed in mph, fixed: turns the 5, 10 and 20 minute rings into distance along the streets
   walk: 3,
   swMode: 'mult',
-  mN: [2, 1.5, 1],
-  mW: [2.5, 2, 1.25],
+  // Ring rules from your table of 2026-12-13. migrate.js moves older saves still on the old defaults.
+  mN: [1.5, 1.25, 1],
+  mW: [1.75, 1.25, 1],
+  // 'row': every new building on a frontage builds its street wall to one height. 'building': each its own.
+  swAlign: 'row',
   swFN: [120, 90, 60],
   swFW: [200, 160, 100],
   pts: 6,
   ptsSetback: 'layered',
   // marks a save made since Layered became the default (see migrate.js)
   ptsSetbackV: 1,
+  // marks a save made since the ring defaults of 2026-12-13 (see migrate.js)
+  rulesV: 1,
   cornerUp: 20,
   addType: 'mixed',
   elev: {},
@@ -57,7 +62,7 @@ export const DEF = {
   swVarMin: 70,
   stepMin: 10,
   comMode: 'floors',
-  comFl: [3, 1, 0],
+  comFl: [3, 2, 0],
   comPct: [25, 10, 0],
   comH: 15,
   resH: 10,
@@ -70,7 +75,7 @@ export const DEF = {
   rearFrom: 'g',
   areas: [],
   areaShare: 0.5,
-  minWallR: [45, 45, 45],
+  minWallR: [60, 45, 30],
   stepMinR: [10, 10, 10],
   rearR: [30, 30, 30],
   rearFromR: [1, 1, 1],

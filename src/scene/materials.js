@@ -47,7 +47,6 @@ export function readColors() {
     '--meas',
     '--wave-a',
     '--wave-b',
-    '--wave-c',
   ]) {
     probe.hidden = false;
     probe.style.color = `var(${v})`;

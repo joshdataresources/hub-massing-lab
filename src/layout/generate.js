@@ -1,7 +1,7 @@
 import { app } from '../app.js';
 import { centerXY } from './hub.js';
 import { RI, defSizes, defType } from '../rules/lots.js';
-import { massing } from '../rules/massing.js';
+import { alignRow, massing } from '../rules/massing.js';
 import { pickSF } from '../rules/storefronts.js';
 import { acc, colKey, gbox, obox, pushBox } from '../scene/accum.js';
 import { rnd } from '../state/random.js';
@@ -149,6 +149,8 @@ export function genFace(i, k, r, zone, F) {
   }
   app.G.faceSizes[fk] = sizes;
   app.G.faces[fk] = F;
+  // new buildings on this frontage, finished after the loop so they can share one street wall
+  const row = [];
   let p = 0;
   sizes.forEach((c, gi) => {
     if (BLK.has(p)) {
@@ -275,25 +277,40 @@ export function genFace(i, k, r, zone, F) {
             tag: o.label || '',
             own: o.frac != null || o.swFrac != null,
           });
-        massing(app.S, b);
-        b.sfTypes = Array.from(
-          {
-            length: b.storefronts,
-          },
-          (_, q) => app.S.sf[fk + ':' + p + ':' + q] || pickSF(app.S, i, k, F.f, p * 64 + q),
-        );
-        // Commercial floors above the ground: a use per bay where one was picked, else upper commercial.
-        b.sfUp = {};
-        b.fl.forEach((f, j) => {
-          if (j > 0 && f[1] === 'com')
-            b.sfUp[j] = Array.from({ length: b.bays }, (_, q) => app.S.sf[`${fk}:${p}:${j}:${q}`] || null);
-        });
+        // its place in app.B now, so the id stays its index. The massing waits for the rest of the row.
         app.B.push(b);
-        emit(b, F);
+        row.push({ b, p, set: o.swFrac != null });
       }
     }
     p += c;
   });
+  // One street wall per row: the row's share is the lowest one set on a building in it, else the
+  // row's own draw, the same draw its first building would make.
+  if (app.S.swAlign === 'row' && row.length) {
+    const set = row.filter((q) => q.set).map((q) => q.b.swFrac),
+      fr = set.length ? Math.min(...set) : (app.S.swVarMin + rnd(i, k, F.f, 0, 16) * (100 - app.S.swVarMin)) / 100;
+    for (const { b } of row) b.swFrac = fr;
+    alignRow(
+      app.S,
+      row.map((q) => q.b),
+      fr,
+    );
+  } else for (const { b } of row) massing(app.S, b);
+  for (const { b, p } of row) {
+    b.sfTypes = Array.from(
+      {
+        length: b.storefronts,
+      },
+      (_, q) => app.S.sf[fk + ':' + p + ':' + q] || pickSF(app.S, i, k, F.f, p * 64 + q),
+    );
+    // Commercial floors above the ground: a use per bay where one was picked, else upper commercial.
+    b.sfUp = {};
+    b.fl.forEach((f, j) => {
+      if (j > 0 && f[1] === 'com')
+        b.sfUp[j] = Array.from({ length: b.bays }, (_, q) => app.S.sf[`${fk}:${p}:${j}:${q}`] || null);
+    });
+    emit(b, F);
+  }
 }
 
 export function genBlock(i, k) {

@@ -273,6 +273,8 @@ export function card() {
           ? ` Uses the ${b.W} ft street's rules, within ${app.S.reach} ft of it.`
           : '',
     fr = b.u1 - b.u0,
+    // the row shares one street wall (see alignRow)
+    rowWall = b.swRow != null,
     swHow = app.S.swMode === 'fixed' ? 'fixed height' : `${clamp(b.W, 60, 100)} × ${b.m}`;
   el.innerHTML = `<h3>${TYPES[b.type]}</h3><p class="where">${blockName(b.i, b.k)}, ${z[0]} (${z[1]})</p>
  <div class="crow frow"><label for="bring">Ring</label><select id="bring">${[
@@ -291,14 +293,14 @@ export function card() {
  ${b.endA || b.endB ? `<div class="row"><span>Corner faces</span><div class="seg" role="group" aria-label="Corner faces"><button id="fav" aria-pressed="${b.src !== 3}">Avenue</button><button id="fst" aria-pressed="${b.src === 3}">Side street</button></div></div>` : ''}
  <div class="own"><p class="eyebrow">This building only</p>
  <div class="row"><label for="oh">Height</label><span class="num"><input type="number" id="ohn" min="0" max="100" step="5" value="${Math.round(b.frac * 100)}">% of allowed</span><input type="range" id="oh" min="0" max="100" step="5" value="${Math.round(b.frac * 100)}" style="--p:${Math.round(b.frac * 100)}%" aria-label="Height, percent of allowed"></div>
- <div class="row"><label for="ow">Street wall</label><span class="num"><input type="number" id="own" min="30" max="100" step="5" value="${Math.round((b.swFrac || 1) * 100)}">% of allowed</span><input type="range" id="ow" min="30" max="100" step="5" value="${Math.round((b.swFrac || 1) * 100)}" style="--p:${Math.round((((b.swFrac || 1) * 100 - 30) / 70) * 100)}%" aria-label="Street wall, percent of allowed"></div>
+ <div class="row"><label for="ow">${rowWall ? 'Row street wall' : 'Street wall'}</label><span class="num"><input type="number" id="own" min="30" max="100" step="5" value="${Math.round((b.swFrac || 1) * 100)}">% of allowed</span><input type="range" id="ow" min="30" max="100" step="5" value="${Math.round((b.swFrac || 1) * 100)}" style="--p:${Math.round((((b.swFrac || 1) * 100 - 30) / 70) * 100)}%" aria-label="Street wall, percent of allowed"></div>
  <div class="crow frow"><label for="otag">Label</label><input type="text" id="otag" maxlength="24" placeholder="Iteration A" value=""></div>
  ${b.own || b.tag ? '<button class="btn" id="oreset">Back to the ring rules</button>' : ''}
- <p class="note">Changes here move only this building. Rules still cap it: height stops at the allowed height, and the setback follows the slope.</p></div>
+ <p class="note">Changes here move only this building${rowWall ? ', except the street wall, which every building in the row shares' : ''}. Rules still cap it: height stops at the allowed height, and the setback follows the slope.</p></div>
  <dl><dt>Fronts</dt><dd>${b.face.front === 'avenue' ? 'Avenue' : 'Street'}, ${b.face.W} ft, ${b.face.W >= 75 ? 'wide' : 'narrow'}.${via}</dd>
  <dt>Lot area</dt><dd>${fmt(b.area)} sq ft, ${app.S.lotD} ft deep${b.small ? `. <span class="warn">Under the ${fmt(app.S.minAreaUp)} sq ft minimum, so it stops at the street wall</span>` : ''}</dd>
  <dt>Multiple</dt><dd>${b.m} (${b.wide ? 'wide' : 'narrow'} street, ${z[0]})</dd>
- <dt>Street wall</dt><dd>${fmt(b.swA)} ft allowed (${swHow}), ${fmt(b.swBuilt)} ft built</dd>
+ <dt>Street wall</dt><dd>${fmt(b.swA)} ft allowed (${swHow}), ${fmt(b.swBuilt)} ft built${rowWall ? ', shared with its row' : ''}</dd>
  <dt>Setback</dt><dd>${b.nf > b.np ? (b.d2 > b.d + 0.05 ? `${b.d.toFixed(1)} ft above the street wall, ${b.d2.toFixed(1)} ft above the cap, slope ${b.slope}:1` : `${b.d.toFixed(1)} ft, one step above the street wall, slope ${b.slope}:1`) : 'None, the building stays under the street wall'}</dd>
  <dt>Height</dt><dd>${fmt(b.H)} ft of ${fmt(b.cap)} ft cap${b.ptsUsed ? `, ${fmt(b.lim)} ft with points` : ''}${b.tH ? `, tower to ${fmt(b.Hall)} ft` : ''}${b.cut ? '. Trimmed so the upper floors fit behind the slope and rear yard' : ''}${b.towerBlocked ? `. <span class="warn">A tower needs ${fmt(app.S.towerArea)} sq ft of lot</span>` : ''}</dd>
  <dt>Floors</dt><dd>${[b.nCom && `${b.nCom} commercial at ${app.S.comH} ft`, b.nOff && `${b.nOff} office at ${app.S.comH} ft`, b.nMfg && `${b.nMfg} manufacturing at ${app.S.mfgH} ft`, b.nRes && `${b.nRes} residential at ${app.S.resH} ft`].filter(Boolean).join(', ')}${b.nPts ? `. Top ${b.nPts} in points height` : ''}${b.tH ? `. Tower adds ${app.S.towerFl}` : ''}</dd>
@@ -345,6 +347,8 @@ export function card() {
       });
       rebuild();
     };
+  // buildings that share this one's street wall: the new buildings on its frontage, or itself
+  const rowMates = () => (b.swRow != null ? app.B.filter((x) => x.fk === b.fk && x.swRow != null) : [b]);
   const own = (k, v) => {
     setBo(b, {
       [k]: v,
@@ -370,7 +374,11 @@ export function card() {
   if ($('oh')) {
     $('otag').value = b.tag;
     $('oh').onchange = $('ohn').onchange = (e) => own('frac', clamp(+e.target.value, 0, 100) / 100);
-    $('ow').onchange = $('own').onchange = (e) => own('swFrac', clamp(+e.target.value, 30, 100) / 100);
+    $('ow').onchange = $('own').onchange = (e) => {
+      const v = clamp(+e.target.value, 30, 100) / 100;
+      rowMates().forEach((x) => setBo(x, { swFrac: v }));
+      rebuild();
+    };
     $('oh').oninput = (e) => {
       $('ohn').value = e.target.value;
       e.target.style.setProperty('--p', e.target.value + '%');
@@ -387,6 +395,8 @@ export function card() {
         delete o.frac;
         delete o.swFrac;
         delete o.label;
+        // the street wall belongs to the whole row when the row shares one
+        rowMates().forEach((x) => delete (app.S.bo[x.fk + ':' + x.start] || {}).swFrac);
         rebuild();
       };
   }

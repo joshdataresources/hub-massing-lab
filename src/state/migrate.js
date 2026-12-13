@@ -1,5 +1,13 @@
 import { app } from '../app.js';
-import { KEY } from './defaults.js';
+import { DEF, KEY } from './defaults.js';
+
+// Ring defaults before 2026-12-13, per ring.
+const OLD_RULES = {
+  mN: [2, 1.5, 1],
+  mW: [2.5, 2, 1.25],
+  minWallR: [45, 45, 45],
+  comFl: [3, 1, 0],
+};
 
 /**
  * Older saves set the floors that fill the whole lot as 'g' (ground floor) or 'c' (commercial floors).
@@ -28,9 +36,14 @@ export function init() {
   }
   // Layered became the default setback with points. Saves from before then carried Ignore, the old
   // default, so they move to Layered once. A save made since keeps whatever was picked.
+  // The ring defaults changed on 2026-12-13. In saves from before then, a value still on the old
+  // default moves to the new one. A value someone typed stays.
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (raw && !('ptsSetbackV' in raw)) app.S.ptsSetback = 'layered';
+    if (raw && !('rulesV' in raw))
+      for (const [k, old] of Object.entries(OLD_RULES))
+        if (Array.isArray(app.S[k])) app.S[k] = app.S[k].map((v, r) => (v === old[r] ? DEF[k][r] : v));
   } catch (e) {}
   // Walking speed is fixed at 3 mph. Older saves may have another speed.
   app.S.walk = 3;

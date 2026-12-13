@@ -29,6 +29,7 @@ export const RK = [
   'cornerRear',
   'pts',
   'ptsSetback',
+  'swAlign',
 ];
 
 export const jc = (v) => JSON.parse(JSON.stringify(v));
@@ -75,6 +76,14 @@ export function dlgCols() {
 
 // One value for the whole board, under the table.
 export const dlgGlob = () => [
+  {
+    k: 'swAlign',
+    l: 'Street wall height',
+    opts: [
+      ['row', 'Same in each row'],
+      ['building', 'Each building its own'],
+    ],
+  },
   { k: 'pts', l: 'Points available, 10 ft each', st: 1 },
   {
     k: 'ptsSetback',

@@ -181,6 +181,17 @@ export const SPEC = [
     ring: true,
   },
   {
+    k: 'swAlign',
+    l: 'Street wall height',
+    type: 'seg',
+    opts: [
+      ['row', 'Same in each row'],
+      ['building', 'Each building'],
+    ],
+    t: 'rule',
+    n: 'Same in each row: every new building on a frontage builds its wall to one height, and shorter ones rise to meet it',
+  },
+  {
     k: 'swVarMin',
     l: 'Lowest built street wall',
     min: 30,
@@ -188,7 +199,7 @@ export const SPEC = [
     st: 5,
     u: '% of allowed',
     t: 'ph',
-    n: 'Each building builds its wall somewhere between this and the full allowed height. 100 means every wall is at the max',
+    n: 'Each row, or each building, builds its wall somewhere between this and the full allowed height. 100 means every wall is at the max',
   },
   {
     k: 'pts',

@@ -70,7 +70,8 @@ test('older saves with Isolate or Measurements off load with both on', async ({ 
   });
   await page.reload();
   await open(page, { keepStorage: true });
-  expect(await hub(page, () => [__hub.S.isolate, __hub.S.measure, __hub.S.rearFromR])).toEqual([true, true, [1, 1, 1]]);
+  // 'c' becomes the ring's commercial floors: 2 in Ring 2
+  expect(await hub(page, () => [__hub.S.isolate, __hub.S.measure, __hub.S.rearFromR])).toEqual([true, true, [1, 2, 1]]);
 });
 
 test('the Table button docks the ring-zone table on the map, rows highlight zones', async ({ page }) => {
@@ -142,8 +143,9 @@ test('Ring rules: one row per ring and one column per rule, like the attribute t
         .evaluateAll((es) => es.map((e) => e.dataset.d + e.dataset.r)),
     ).toEqual(order.map((k) => k + r));
   // whole-board values sit under the table
-  await expect(page.locator('#rglob [data-d]')).toHaveCount(4);
+  await expect(page.locator('#rglob [data-d]')).toHaveCount(5);
   await expect(page.locator('#rglob label')).toHaveText([
+    /^Street wall height/,
     /^Points available/,
     /^Setback with points/,
     /^Slope starts at/,
@@ -653,4 +655,105 @@ test('saves from before Layered was the default move to Layered once, later pick
   await page.reload();
   await open(page, { keepStorage: true });
   expect(await hub(page, () => __hub.S.ptsSetback)).toBe('ignore');
+});
+
+test('the ring defaults are the table of 2026-12-13, older saves on the old defaults move to it', async ({ page }) => {
+  await open(page);
+  const rules = () =>
+    hub(page, () => {
+      const S = __hub.S;
+      return [
+        S.minLotSF,
+        S.lotsMax,
+        S.mN,
+        S.mW,
+        S.minWallR,
+        S.capN,
+        S.capW,
+        S.slopeN,
+        S.slopeW,
+        S.stepMinR,
+        S.rearR,
+        S.rearFromR,
+        S.comFl,
+      ];
+    });
+  const table = [
+    [6000, 4000, 2000],
+    [6, 4, 3],
+    [1.5, 1.25, 1],
+    [1.75, 1.25, 1],
+    [60, 45, 30],
+    [200, 150, 100],
+    [250, 200, 125],
+    [4, 3, 2],
+    [5, 4, 2.5],
+    [10, 10, 10],
+    [30, 30, 30],
+    [1, 1, 1],
+    [3, 2, 0],
+  ];
+  expect(await rules()).toEqual(table);
+  // an older save: the old defaults, one value typed by hand, and no marker
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('hub-massing-lab-v2'));
+    Object.assign(s, { mN: [2, 1.5, 1.1], mW: [2.5, 2, 1.25], minWallR: [45, 45, 45], comFl: [3, 1, 0] });
+    delete s.rulesV;
+    localStorage.setItem('hub-massing-lab-v2', JSON.stringify(s));
+  });
+  await page.reload();
+  await open(page, { keepStorage: true });
+  const r = await rules();
+  expect(r[2]).toEqual([1.5, 1.25, 1.1]); // the typed value stays
+  expect([r[3], r[4], r[12]]).toEqual([table[3], table[4], table[12]]);
+});
+
+test('every row builds one street wall, or each building its own with the switch', async ({ page }) => {
+  await open(page);
+  expect(await hub(page, () => __hub.S.swAlign)).toBe('row');
+  const walls = () =>
+    hub(page, () => {
+      const rows = {};
+      for (const b of __hub.B) if (b.fk && b.swBuilt != null) (rows[b.fk] = rows[b.fk] || []).push(b);
+      const out = { rows: 0, shared: 0, same: 0, mixedStack: 0, spread: 0, over: 0 };
+      for (const bs of Object.values(rows)) {
+        if (bs.length < 2) continue;
+        out.rows++;
+        const sw = bs.map((b) => b.swBuilt),
+          d = Math.max(...sw) - Math.min(...sw);
+        if (bs.every((b) => b.swRow != null)) out.shared++;
+        if (d < 0.01) out.same++;
+        else if (new Set(bs.map((b) => b.type + b.r)).size > 1) out.mixedStack++;
+        out.spread = Math.max(out.spread, d);
+        out.over += bs.filter((b) => b.swRow != null && b.swBuilt > b.swRow + 0.01).length;
+      }
+      return out;
+    });
+  const on = await walls();
+  expect(on.rows).toBeGreaterThan(50);
+  expect(on.shared).toBe(on.rows);
+  expect(on.over).toBe(0);
+  // a row only differs where its floors differ, and then by less than one floor
+  expect(on.same + on.mixedStack).toBe(on.rows);
+  expect(on.spread).toBeLessThan(15);
+  // the building panel: the street wall slider moves the whole row
+  await tapRoof(page, 4, 4);
+  await expect(page.locator('label[for="ow"]')).toHaveText('Row street wall');
+  await page.locator('#own').fill('100');
+  await page.locator('#own').dispatchEvent('change');
+  await settle(page);
+  const row = await hub(page, () => {
+    const fk = __hub.sel.fk;
+    return __hub.B.filter((b) => b.fk === fk && b.swRow != null).map((b) => b.swFrac);
+  });
+  expect(row.length).toBeGreaterThan(1);
+  expect(new Set(row)).toEqual(new Set([1]));
+  // Each building: no shared wall, and rows differ again
+  await page.click('#mclose');
+  await page.click('[data-tab="massing"]');
+  await page.click('#ctrls [aria-label="Street wall height"] [data-v="building"]');
+  await settle(page);
+  const off = await walls();
+  expect(off.shared).toBe(0);
+  expect(off.same).toBeLessThan(on.same);
 });
