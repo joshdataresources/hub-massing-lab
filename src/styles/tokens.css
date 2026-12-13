@@ -18,6 +18,9 @@
   --hair2: light-dark(#cbd5e1, rgba(255, 255, 255, 0.12));
   --soft: light-dark(rgba(15, 23, 42, 0.03), rgba(255, 255, 255, 0.04));
   --brand: #437efc;
+  --wave-a: light-dark(#edf2fd, #12161f);
+  --wave-b: light-dark(#d2e0fb, #1a2542);
+  --wave-c: light-dark(#437efc, #6b9bff);
   --brand-l: #6b9bff;
   --brand-d: #2a5fd4;
   --brand-m: rgba(67, 126, 252, 0.25);

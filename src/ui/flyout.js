@@ -141,6 +141,7 @@ export function init3() {
     rebuild();
   };
   $('addDone').onclick = () => {
+    app.popFold = true;
     app.featMode = false;
     app.S.tool = 'inspect';
     app.streetMode = null;

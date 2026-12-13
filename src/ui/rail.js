@@ -2,7 +2,6 @@ import { app } from '../app.js';
 import { rebuild } from '../scene/build.js';
 import { fitView, useCam, zoomBy } from '../scene/cameras.js';
 import { cfgCtl } from '../scene/controls.js';
-import { highlight } from '../scene/highlight.js';
 import { ocam, pcam } from '../scene/renderer.js';
 import { save } from '../state/save.js';
 import { syncUI } from './sync.js';
@@ -23,14 +22,7 @@ export function init1() {
   };
 }
 
-export function init2() {
-  $('measBtn').onclick = () => {
-    app.S.measure = !app.S.measure;
-    save();
-    syncUI();
-    highlight();
-  };
-}
+export function init2() {}
 
 export function init3() {
   document.querySelectorAll('[data-rt]').forEach((b) => {
@@ -43,6 +35,19 @@ export function init3() {
     b.onclick = () => {
       const v = b.dataset.rt,
         on = b.getAttribute('aria-pressed') === 'true';
+      if (v === 'inspect') {
+        // Inspect is the default tool. Its button opens the Inspect menu, which folds
+        // like the other menus: pointer on the board, the close button, or Escape.
+        if (on) {
+          app.popFold = false;
+          syncUI();
+          return;
+        }
+        $('addDone').click();
+        app.popFold = false;
+        syncUI();
+        return;
+      }
       if (on) {
         if (app.popFold) {
           app.popFold = false;

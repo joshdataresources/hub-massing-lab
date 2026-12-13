@@ -2,7 +2,7 @@ import { app } from '../app.js';
 
 export function init() {
   app.featMode = false;
-  app.popFold = false;
+  app.popFold = true; // the Inspect menu starts folded
   app.streetMode = null;
   app.parkMode = false;
   app.ringWarn = null;

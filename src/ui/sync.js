@@ -34,10 +34,7 @@ export function syncUI(skip) {
     .querySelectorAll('#scope button')
     .forEach((b) => b.setAttribute('aria-pressed', b.dataset.s === app.S.scope));
   syncTabs();
-  $('iso').checked = app.S.isolate;
-  $('meas').checked = app.S.measure;
   $('pal').hidden = app.S.tool !== 'zone';
-  if ($('measBtn')) $('measBtn').setAttribute('aria-pressed', !!app.S.measure);
   document.querySelectorAll('[data-rt]').forEach((b) => {
     const v = b.dataset.rt;
     b.setAttribute(
@@ -109,7 +106,22 @@ export function syncUI(skip) {
         `<button data-rp="${v}" aria-pressed="${app.S.addRing === v}">${v === 'auto' ? '' : `<span class="sw" style="background:var(--z${v[1]})"></span>`}${l}</button>`,
     )
     .join('');
-  const am = ['zone', 'street', 'custom', 'stn'].includes(app.S.tool);
+  const am = ['inspect', 'zone', 'street', 'custom', 'stn'].includes(app.S.tool);
+  $('inspW').hidden = app.S.tool !== 'inspect';
+  $('addTitle').textContent =
+    app.S.tool === 'inspect'
+      ? 'Inspect'
+      : app.S.tool === 'zone'
+        ? 'Zones'
+        : app.S.tool === 'street' && !app.streetMode
+          ? 'Streets'
+          : app.S.tool === 'stn' || app.streetMode || app.featMode
+            ? 'Features'
+            : app.blockMode
+              ? 'Block'
+              : app.oneMode
+                ? 'Building'
+                : 'Add to the board';
   $('addMode').hidden = !am;
   if (am) $('addPop').hidden = app.popFold && !app.ringWarn && !app.pendPlace;
   if (!am) app.popFold = false;
@@ -129,6 +141,8 @@ export function syncUI(skip) {
                 ? 'Tap an avenue or street to run an elevated rail line along it. Tap it again to remove it. The structure is schematic.'
                 : `Tap an avenue or street to run an elevated highway along it. It widens that street to at least ${app.S.hwyW} ft. Tap it again to remove it.`
               : {
+                  inspect:
+                    'Pick what a tap selects. The selection is isolated, zoomed in and measured. Tap a street to show everything again.',
                   stn: 'Add a station, an elevated rail line or highway, a park or a vacant lot. Rules next to elevated structures do not change yet.',
                   zone: 'Pick a zone, then tap a block to convert it. Drag to move the view.',
                   street: 'Tap a street to switch it between narrow and wide.',

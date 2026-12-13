@@ -10,6 +10,7 @@ import { lotsFor, defSizes, defType } from '../../src/rules/lots.js';
 import { areaSnap } from '../../src/rules/areas.js';
 import { pickSF } from '../../src/rules/storefronts.js';
 import { hash } from '../../src/rules/random.js';
+import { fullLotFloors } from '../../src/state/migrate.js';
 
 // Settings variants. Values come from the app's own options (DEF and the controls' ranges), not new numbers.
 const VARIANTS = {
@@ -28,9 +29,13 @@ const VARIANTS = {
   gentleSlopes: { slopeN: [1, 1, 1], slopeW: [1, 1, 1], stepMinR: [20, 20, 20] },
 };
 const pairs = (fn) => Object.entries(VARIANTS).map(([name, o]) => [name, o, fn]);
-const run = (overrides, f) => {
-  const o = original(overrides);
-  return { o, cfg: JSON.parse(JSON.stringify(o.S)) };
+// The original sets the floors that fill the whole lot as 'g' or 'c'. The new code takes a floor number,
+// converted the same way old saves are: 'g' is 1, 'c' is the ring's commercial floors.
+const run = (overrides) => {
+  const o = original(overrides),
+    cfg = JSON.parse(JSON.stringify(o.S));
+  cfg.rearFromR = cfg.rearFromR.map((v, r) => fullLotFloors(v, cfg.comFl[r]));
+  return { o, cfg };
 };
 
 test('hash matches the original rnd', () => {
@@ -102,7 +107,11 @@ describe('massing', () => {
           theirs = { ...b };
         massing(cfg, mine);
         o.massing(theirs);
-        expect(mine).toEqual(JSON.parse(JSON.stringify(theirs)));
+        if (name === 'fullDepthCommercial' && b.type === 'office') {
+          // The one intended change: an all-commercial building now fills the whole lot for the
+          // number of floors set (here the ring's commercial floors), not on every floor.
+          expect(mine.full).toBe(Math.min(cfg.rearFromR[b.r], Math.max(1, mine.nf)));
+        } else expect(mine).toEqual(JSON.parse(JSON.stringify(theirs)));
         summary.push([
           b.r,
           b.W,
@@ -124,6 +133,38 @@ describe('massing', () => {
       expect(summary).toMatchSnapshot();
     });
   }
+});
+
+test('floors that fill the whole lot: a number from 1 up to the commercial floors', () => {
+  const { cfg } = run({});
+  const b0 = {
+    r: 0,
+    W: 80,
+    wide: true,
+    u0: 0,
+    u1: 60,
+    endA: false,
+    endB: false,
+    pts: false,
+    tower: false,
+    frac: 1,
+    swFrac: 1,
+    type: 'mixed',
+  };
+  const at = (n) => {
+    const c = { ...cfg, rearFromR: [n, 1, 1] },
+      b = { ...b0 };
+    massing(c, b);
+    return { full: b.full, deep: b.boxes.filter((q) => q.v1 === cfg.lotD).length };
+  };
+  expect(at(1).full).toBe(1);
+  expect(at(2).full).toBe(2);
+  expect(at(3).full).toBe(3); // Ring 1 has 3 commercial floors
+  expect(at(9).full).toBe(3); // never more than the commercial floors
+  expect(at(2).deep).toBeGreaterThan(at(1).deep - 1);
+  expect([fullLotFloors('g', 3), fullLotFloors('c', 3), fullLotFloors('c', 0), fullLotFloors(2, 3)]).toEqual([
+    1, 3, 1, 2,
+  ]);
 });
 
 describe('prof (Ring rules sections)', () => {

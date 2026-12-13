@@ -1,6 +1,7 @@
 import THREE from '../three-global.js';
 import { app } from '../app.js';
 import { centerXY, interXY } from '../layout/hub.js';
+import { tickBackground } from './background.js';
 import { computeAnchor, selRect } from './highlight.js';
 import { ocam, renderer, scene } from './renderer.js';
 import { pinsEl, renderPins } from '../tools/station.js';
@@ -13,6 +14,7 @@ export function init() {
     requestAnimationFrame(loop);
     try {
       app.ctl.update();
+      tickBackground();
       renderer.render(scene, app.cam);
       renderPins();
       pinsEl.hidden = app.S.tool === 'eye';

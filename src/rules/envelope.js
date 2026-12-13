@@ -65,7 +65,7 @@ export function prof(cfg, r, wide) {
   const A = mk(0),
     B = mk(1),
     nc = A.fl.filter((f) => f[1] !== 'res').length,
-    full = cfg.rearFromR[r] === 'c' ? Math.max(1, nc) : 1,
+    full = Math.min(Math.max(1, Math.round(+cfg.rearFromR[r]) || 1), Math.max(1, nc)),
     fullH = sumH(A.fl.slice(0, full));
   const vAt = (h, w0) => Math.min(vr, Math.max(stp, (h - w0) / sl));
   const env = (w0) => {

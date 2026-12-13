@@ -70431,7 +70431,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     18.75,
-    21125,
+    18125,
   ],
   [
     0,
@@ -70533,7 +70533,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     0,
-    16000,
+    13000,
   ],
   [
     0,
@@ -70635,7 +70635,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     0,
-    16000,
+    13000,
   ],
   [
     0,
@@ -70737,7 +70737,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     18.75,
-    63375,
+    54375,
   ],
   [
     0,
@@ -70839,7 +70839,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     20,
-    60000,
+    51000,
   ],
   [
     0,
@@ -70941,7 +70941,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     20,
-    60000,
+    51000,
   ],
   [
     0,
@@ -71043,7 +71043,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     18.75,
-    105625,
+    90625,
   ],
   [
     0,
@@ -71145,7 +71145,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     20,
-    104000,
+    89000,
   ],
   [
     0,
@@ -71247,7 +71247,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     20,
-    104000,
+    89000,
   ],
   [
     0,
@@ -71349,7 +71349,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     18.75,
-    211250,
+    181250,
   ],
   [
     0,
@@ -71451,7 +71451,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     20,
-    214000,
+    184000,
   ],
   [
     0,
@@ -71553,7 +71553,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     20,
-    214000,
+    184000,
   ],
   [
     0,
@@ -71655,7 +71655,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     240,
     240,
     10,
-    29600,
+    23600,
   ],
   [
     0,
@@ -71757,7 +71757,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     0,
-    26000,
+    20000,
   ],
   [
     0,
@@ -71859,7 +71859,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     0,
-    26000,
+    20000,
   ],
   [
     0,
@@ -71961,7 +71961,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     240,
     240,
     10,
-    88800,
+    70800,
   ],
   [
     0,
@@ -72063,7 +72063,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     270,
     270,
     11,
-    92455,
+    74455,
   ],
   [
     0,
@@ -72165,7 +72165,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     270,
     270,
     11,
-    92455,
+    74455,
   ],
   [
     0,
@@ -72267,7 +72267,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     240,
     240,
     10,
-    148000,
+    118000,
   ],
   [
     0,
@@ -72369,7 +72369,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     270,
     270,
     11,
-    156255,
+    126255,
   ],
   [
     0,
@@ -72471,7 +72471,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     270,
     270,
     11,
-    156255,
+    126255,
   ],
   [
     0,
@@ -72573,7 +72573,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     240,
     240,
     10,
-    296000,
+    236000,
   ],
   [
     0,
@@ -72675,7 +72675,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     270,
     270,
     11,
-    315755,
+    255755,
   ],
   [
     0,
@@ -72777,7 +72777,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     270,
     270,
     11,
-    315755,
+    255755,
   ],
   [
     0,
@@ -72879,7 +72879,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     240,
     240,
     0,
-    32000,
+    24200,
   ],
   [
     0,
@@ -72981,7 +72981,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     240,
     240,
     0,
-    32000,
+    24200,
   ],
   [
     0,
@@ -73083,7 +73083,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     240,
     240,
     0,
-    32000,
+    24200,
   ],
   [
     0,
@@ -73185,7 +73185,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     240,
     240,
     0,
-    96000,
+    72600,
   ],
   [
     0,
@@ -73287,7 +73287,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     270,
     270,
     10,
-    102000,
+    78600,
   ],
   [
     0,
@@ -73389,7 +73389,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     270,
     270,
     10,
-    102000,
+    78600,
   ],
   [
     0,
@@ -73491,7 +73491,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     240,
     240,
     0,
-    160000,
+    121000,
   ],
   [
     0,
@@ -73593,7 +73593,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     270,
     270,
     10,
-    170800,
+    131800,
   ],
   [
     0,
@@ -73695,7 +73695,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     270,
     270,
     10,
-    170800,
+    131800,
   ],
   [
     0,
@@ -73797,7 +73797,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     240,
     240,
     0,
-    320000,
+    242000,
   ],
   [
     0,
@@ -73899,7 +73899,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     270,
     270,
     10,
-    342800,
+    264800,
   ],
   [
     0,
@@ -74001,7 +74001,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     270,
     270,
     10,
-    342800,
+    264800,
   ],
   [
     0,
@@ -74103,7 +74103,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     150,
     150,
     20,
-    16000,
+    13000,
   ],
   [
     1,
@@ -74205,7 +74205,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     90,
     90,
     0,
-    12000,
+    9000,
   ],
   [
     1,
@@ -74307,7 +74307,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     90,
     90,
     0,
-    12000,
+    9000,
   ],
   [
     1,
@@ -74409,7 +74409,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     150,
     150,
     20,
-    48000,
+    39000,
   ],
   [
     1,
@@ -74511,7 +74511,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     165,
     165,
     20,
-    46000,
+    37000,
   ],
   [
     1,
@@ -74613,7 +74613,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     165,
     165,
     20,
-    46000,
+    37000,
   ],
   [
     1,
@@ -74715,7 +74715,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     150,
     150,
     20,
-    80000,
+    65000,
   ],
   [
     1,
@@ -74817,7 +74817,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     165,
     165,
     20,
-    80000,
+    65000,
   ],
   [
     1,
@@ -74919,7 +74919,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     165,
     165,
     20,
-    80000,
+    65000,
   ],
   [
     1,
@@ -75021,7 +75021,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     150,
     150,
     20,
-    160000,
+    130000,
   ],
   [
     1,
@@ -75123,7 +75123,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     165,
     165,
     20,
-    165000,
+    135000,
   ],
   [
     1,
@@ -75225,7 +75225,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     165,
     165,
     20,
-    165000,
+    135000,
   ],
   [
     1,
@@ -75327,7 +75327,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     11.25,
-    23525,
+    18125,
   ],
   [
     1,
@@ -75429,7 +75429,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     150,
     150,
     0,
-    20000,
+    14600,
   ],
   [
     1,
@@ -75531,7 +75531,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     150,
     150,
     0,
-    20000,
+    14600,
   ],
   [
     1,
@@ -75633,7 +75633,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     11.25,
-    70575,
+    54375,
   ],
   [
     1,
@@ -75735,7 +75735,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     12.5,
-    70925,
+    54725,
   ],
   [
     1,
@@ -75837,7 +75837,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     12.5,
-    70925,
+    54725,
   ],
   [
     1,
@@ -75939,7 +75939,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     11.25,
-    117625,
+    90625,
   ],
   [
     1,
@@ -76041,7 +76041,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     12.5,
-    120125,
+    93125,
   ],
   [
     1,
@@ -76143,7 +76143,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     12.5,
-    120125,
+    93125,
   ],
   [
     1,
@@ -76245,7 +76245,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     11.25,
-    235250,
+    181250,
   ],
   [
     1,
@@ -76347,7 +76347,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     12.5,
-    243125,
+    189125,
   ],
   [
     1,
@@ -76449,7 +76449,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     12.5,
-    243125,
+    189125,
   ],
   [
     1,
@@ -76551,7 +76551,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     0,
-    26000,
+    18800,
   ],
   [
     1,
@@ -76653,7 +76653,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     0,
-    26000,
+    18800,
   ],
   [
     1,
@@ -76755,7 +76755,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     0,
-    26000,
+    18800,
   ],
   [
     1,
@@ -76857,7 +76857,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     0,
-    78000,
+    56400,
   ],
   [
     1,
@@ -76959,7 +76959,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     10,
-    81000,
+    59400,
   ],
   [
     1,
@@ -77061,7 +77061,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     10,
-    81000,
+    59400,
   ],
   [
     1,
@@ -77163,7 +77163,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     0,
-    130000,
+    94000,
   ],
   [
     1,
@@ -77265,7 +77265,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     10,
-    135400,
+    99400,
   ],
   [
     1,
@@ -77367,7 +77367,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     10,
-    135400,
+    99400,
   ],
   [
     1,
@@ -77469,7 +77469,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     195,
     195,
     0,
-    260000,
+    188000,
   ],
   [
     1,
@@ -77571,7 +77571,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     10,
-    271400,
+    199400,
   ],
   [
     1,
@@ -77673,7 +77673,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     210,
     210,
     10,
-    271400,
+    199400,
   ],
   [
     1,
@@ -77775,7 +77775,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     90,
     90,
     15,
-    10200,
+    8400,
   ],
   [
     2,
@@ -77877,7 +77877,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     60,
     60,
     0,
-    8000,
+    6200,
   ],
   [
     2,
@@ -77979,7 +77979,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     60,
     60,
     0,
-    8000,
+    6200,
   ],
   [
     2,
@@ -78081,7 +78081,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     90,
     90,
     15,
-    30600,
+    25200,
   ],
   [
     2,
@@ -78183,7 +78183,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     20,
-    32000,
+    26600,
   ],
   [
     2,
@@ -78285,7 +78285,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     20,
-    32000,
+    26600,
   ],
   [
     2,
@@ -78387,7 +78387,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     90,
     90,
     15,
-    51000,
+    42000,
   ],
   [
     2,
@@ -78489,7 +78489,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     20,
-    56000,
+    47000,
   ],
   [
     2,
@@ -78591,7 +78591,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     20,
-    56000,
+    47000,
   ],
   [
     2,
@@ -78693,7 +78693,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     90,
     90,
     15,
-    102000,
+    84000,
   ],
   [
     2,
@@ -78795,7 +78795,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     20,
-    116000,
+    98000,
   ],
   [
     2,
@@ -78897,7 +78897,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     20,
-    116000,
+    98000,
   ],
   [
     2,
@@ -78999,7 +78999,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     12,
-    14320,
+    11320,
   ],
   [
     2,
@@ -79101,7 +79101,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     90,
     90,
     0,
-    12000,
+    9000,
   ],
   [
     2,
@@ -79203,7 +79203,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     90,
     90,
     0,
-    12000,
+    9000,
   ],
   [
     2,
@@ -79305,7 +79305,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     12,
-    42960,
+    33960,
   ],
   [
     2,
@@ -79407,7 +79407,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     135,
     135,
     14,
-    43728,
+    34728,
   ],
   [
     2,
@@ -79509,7 +79509,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     135,
     135,
     14,
-    43728,
+    34728,
   ],
   [
     2,
@@ -79611,7 +79611,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     12,
-    71600,
+    56600,
   ],
   [
     2,
@@ -79713,7 +79713,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     135,
     135,
     14,
-    74448,
+    59448,
   ],
   [
     2,
@@ -79815,7 +79815,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     135,
     135,
     14,
-    74448,
+    59448,
   ],
   [
     2,
@@ -79917,7 +79917,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     12,
-    143200,
+    113200,
   ],
   [
     2,
@@ -80019,7 +80019,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     135,
     135,
     14,
-    151248,
+    121248,
   ],
   [
     2,
@@ -80121,7 +80121,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     135,
     135,
     14,
-    151248,
+    121248,
   ],
   [
     2,
@@ -80223,7 +80223,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     0,
-    16000,
+    11800,
   ],
   [
     2,
@@ -80325,7 +80325,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     0,
-    16000,
+    11800,
   ],
   [
     2,
@@ -80427,7 +80427,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     0,
-    16000,
+    11800,
   ],
   [
     2,
@@ -80529,7 +80529,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     0,
-    48000,
+    35400,
   ],
   [
     2,
@@ -80631,7 +80631,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     135,
     135,
     10,
-    51000,
+    38400,
   ],
   [
     2,
@@ -80733,7 +80733,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     135,
     135,
     10,
-    51000,
+    38400,
   ],
   [
     2,
@@ -80835,7 +80835,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     0,
-    80000,
+    59000,
   ],
   [
     2,
@@ -80937,7 +80937,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     135,
     135,
     10,
-    85400,
+    64400,
   ],
   [
     2,
@@ -81039,7 +81039,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     135,
     135,
     10,
-    85400,
+    64400,
   ],
   [
     2,
@@ -81141,7 +81141,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     120,
     120,
     0,
-    160000,
+    118000,
   ],
   [
     2,
@@ -81243,7 +81243,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     135,
     135,
     10,
-    171400,
+    129400,
   ],
   [
     2,
@@ -81345,7 +81345,7 @@ exports[`massing > fullDepthCommercial 1`] = `
     135,
     135,
     10,
-    171400,
+    129400,
   ],
   [
     2,

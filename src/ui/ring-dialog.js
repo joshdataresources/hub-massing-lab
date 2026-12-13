@@ -1,12 +1,12 @@
 import { app } from '../app.js';
-import { prof } from '../rules/envelope.js';
 import { lotsFor } from '../rules/lots.js';
 import { rebuild } from '../scene/build.js';
 import { DEF } from '../state/defaults.js';
 import { save } from '../state/save.js';
+import { attrHead, attrNote, profiles, zoneRows } from './attribute-table.js';
 import { isoSvg, secSvg } from './section-svg.js';
 import { syncUI } from './sync.js';
-import { $, fmt } from '../util.js';
+import { $ } from '../util.js';
 
 export const RK = [
   'mN',
@@ -42,6 +42,8 @@ export function withD(fn) {
   }
 }
 
+// Ring rules rows. k is one key per ring, or a [narrow, wide] pair of keys that fills two columns per ring.
+// glob rows are one value for the whole board.
 export function dlgDefs() {
   const fx = app.S.swMode === 'fixed',
     pc = app.S.comMode === 'pct';
@@ -49,96 +51,91 @@ export function dlgDefs() {
     [
       'Street wall',
       [
-        ['mN', 'Narrow street multiple', 0.05],
-        ['mW', 'Wide street multiple', 0.05],
-        ...(fx
-          ? [
-              ['swFN', 'Fixed wall, narrow, ft', 5],
-              ['swFW', 'Fixed wall, wide, ft', 5],
-            ]
-          : []),
-        ['minWallR', 'Minimum street wall, ft', 5],
+        { k: ['mN', 'mW'], l: 'Street wall multiple', st: 0.05 },
+        ...(fx ? [{ k: ['swFN', 'swFW'], l: 'Fixed street wall, ft', st: 5 }] : []),
+        { k: 'minWallR', l: 'Minimum street wall, ft', st: 5 },
       ],
     ],
     [
       'Height',
       [
-        ['capN', 'Cap, narrow street, ft', 5],
-        ['capW', 'Cap, wide street, ft', 5],
-        ['slopeN', 'Slope, narrow, ft up per ft back', 0.25],
-        ['slopeW', 'Slope, wide, ft up per ft back', 0.25],
+        { k: ['capN', 'capW'], l: 'Cap, ft', st: 5 },
+        { k: ['slopeN', 'slopeW'], l: 'Slope, ft up per ft back', st: 0.25 },
       ],
     ],
     [
       'Setback and rear yard',
       [
-        ['stepMinR', 'Smallest setback, ft', 1],
-        ['rearR', 'Rear yard depth, ft', 5],
-        [
-          'rearFromR',
-          'Building fills the whole lot up to',
-          0,
-          [
-            ['g', 'Ground floor'],
-            ['c', 'Commercial floors'],
-          ],
-        ],
+        { k: 'stepMinR', l: 'Smallest setback, ft', st: 1 },
+        { k: 'rearR', l: 'Rear yard depth, ft', st: 5 },
+        { k: 'rearFromR', l: 'Floors that fill the whole lot', st: 1, min: 1, max: fullLotMax },
       ],
     ],
     [
       'Floors and lots',
       [
-        [pc ? 'comPct' : 'comFl', pc ? 'Commercial share, %' : 'Commercial floors', 1],
-        ['minLotSF', 'Smallest lot per building, sq ft', 500],
-        ['lotsMax', 'Most lots per building', 1],
+        { k: pc ? 'comPct' : 'comFl', l: pc ? 'Commercial share, %' : 'Commercial floors', st: 1 },
+        { k: 'minLotSF', l: 'Smallest lot per building, sq ft', st: 500 },
+        { k: 'lotsMax', l: 'Most lots per building', st: 1 },
       ],
     ],
     [
       'Whole board',
       [
-        ['pts', 'Points available, 10 ft each', 1, null, 1],
-        [
-          'slopeFrom',
-          'Slope starts at',
-          0,
-          [
+        { k: 'pts', l: 'Points available, 10 ft each', st: 1, glob: true },
+        {
+          k: 'slopeFrom',
+          l: 'Slope starts at',
+          opts: [
             ['built', 'The built street wall'],
             ['allowed', 'The allowed street wall'],
           ],
-          1,
-        ],
-        [
-          'cornerRear',
-          'Corner buildings',
-          0,
-          [
+          glob: true,
+        },
+        {
+          k: 'cornerRear',
+          l: 'Corner buildings',
+          opts: [
             ['std', 'Rear yard like any lot'],
             ['none', 'No rear yard'],
           ],
-          1,
-        ],
+          glob: true,
+        },
       ],
     ],
   ];
 }
 
+/** Most floors that can fill the whole lot: the ring's commercial floors, at least 1. No limit when commercial is a share. */
+export const fullLotMax = (r) => (app.S.comMode === 'pct' ? null : Math.max(1, app.D.comFl[r] | 0));
+
 export function dlgRows() {
-  const ctl = (k, st, opts, r) => {
+  const ctl = (k, d, r) => {
     const v = r == null ? app.D[k] : app.D[k][r],
-      dr = r == null ? '' : ` data-r="${r}"`;
-    return opts
-      ? `<select data-d="${k}"${dr}>${opts.map(([a, l]) => `<option value="${a}"${a === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`
-      : `<input type="number" inputmode="decimal" data-d="${k}"${dr} step="${st}" min="0" value="${v}">`;
+      dr = r == null ? '' : ` data-r="${r}"`,
+      mx = typeof d.max === 'function' ? d.max(r) : d.max,
+      lim = `min="${d.min ?? 0}"${mx != null ? ` max="${mx}"` : ''}`;
+    return d.opts
+      ? `<select data-d="${k}"${dr}>${d.opts.map(([a, l]) => `<option value="${a}"${a === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`
+      : `<input type="number" inputmode="decimal" data-d="${k}"${dr} step="${d.st}" ${lim} value="${v}" aria-label="${d.l}${r == null ? '' : `, Ring ${r + 1}`}${Array.isArray(d.k) ? (k === d.k[0] ? ', narrow' : ', wide') : ''}">`;
   };
   $('rtb2').innerHTML = dlgDefs()
     .map(
       ([g, rows]) =>
-        `<tr class="grp"><td colspan="4">${g}</td></tr>` +
+        `<tr class="grp"><td colspan="7">${g}</td></tr>` +
         rows
-          .map(
-            ([k, l, st, opts, glob]) =>
-              `<tr><td>${l}</td>${glob ? `<td colspan="3" class="wide">${ctl(k, st, opts)}</td>` : [0, 1, 2].map((r) => `<td>${ctl(k, st, opts, r)}</td>`).join('')}</tr>`,
-          )
+          .map((d) => {
+            const cells = d.glob
+              ? `<td colspan="6" class="wide">${ctl(d.k, d)}</td>`
+              : [0, 1, 2]
+                  .map((r) =>
+                    Array.isArray(d.k)
+                      ? `<td>${ctl(d.k[0], d, r)}</td><td>${ctl(d.k[1], d, r)}</td>`
+                      : `<td colspan="2" class="pair">${ctl(d.k, d, r)}</td>`,
+                  )
+                  .join('');
+            return `<tr><td>${d.l}</td>${cells}</tr>`;
+          })
           .join(''),
     )
     .join('');
@@ -150,12 +147,9 @@ export function ringDraw() {
   document
     .querySelectorAll('#rview button')
     .forEach((b) => b.setAttribute('aria-pressed', b.dataset.rv === app.S.ringView));
-  const P = withD(() =>
-    [0, 1, 2].map((r) => ({
-      n: prof(app.S, r, false),
-      w: prof(app.S, r, true),
-    })),
-  );
+  // the board settings with the draft on top
+  const cfg = withD(() => app.S),
+    P = profiles(cfg);
   const Wmax = Math.max(...P.map((q) => q.w.W), app.S.street),
     Ld = app.S.lotD,
     tp = (q) => Math.max(q.cap, app.S.pts > 0 ? q.cap + app.D.pts * 10 : 0),
@@ -173,23 +167,20 @@ export function ringDraw() {
   ).join('');
   const f1 = (x) => Math.round(x),
     rows = [
-      ['Street wall built, max / min', (q) => `${f1(q.n.swMax)} / ${f1(q.n.mw)} · ${f1(q.w.swMax)} / ${f1(q.w.mw)}`],
-      ['Setback at max wall, narrow · wide', (q) => `${f1(q.n.A.d)} · ${f1(q.w.A.d)}`],
-      ['Tallest with points, narrow · wide', (q) => `${f1(q.n.lim)} · ${f1(q.w.lim)}`],
+      ['Street wall built, max / min', (p) => `${f1(p.swMax)} / ${f1(p.mw)}`],
+      ['Setback at max wall', (p) => `${f1(p.A.d)}`],
+      ['Tallest with points', (p) => `${f1(p.lim)}`],
     ];
-  {
-    const n0 = (x) => Math.round(x),
-      pc = app.S.comMode === 'pct';
-    $('rattr').innerHTML = P.map(
-      (q, r) =>
-        `<tr><td><span class="sw" style="background:var(--z${r + 1})"></span>Ring ${r + 1}</td><td>${fmt(app.D.minLotSF[r])}</td><td>${lotsFor(app.S, r, app.D.minLotSF[r])}</td><td>${n0(q.n.swMax)} / ${n0(q.w.swMax)}</td><td>${n0(app.D.minWallR[r])}</td><td>${n0(q.n.cap)} / ${n0(q.w.cap)}</td><td>${q.n.sl}:1 / ${q.w.sl}:1</td><td>${n0(app.D.stepMinR[r])}</td><td>${n0(q.n.rear)}</td><td>${app.D.rearFromR[r] === 'c' ? 'Commercial' : 'Ground floor'}</td><td>${pc ? app.D.comPct[r] + '%' : app.D.comFl[r]}</td><td>+${n0(app.D.pts * 10)}</td></tr>`,
-    ).join('');
-    $('rattrN').textContent =
-      `Heights, walls and yards in ft. Lots needed uses ${app.S.lotW} by ${app.S.lotD} ft lots, rounded up. Narrow street ${app.S.street} ft, wide street ${Math.max(app.S.avenue, 75)} ft. Draft values until you press Submit.`;
-  }
+  $('rattr').innerHTML = zoneRows(cfg, P, null);
+  $('rattrN').textContent = attrNote(cfg, true);
   $('rtd2').innerHTML =
-    `<tr class="grp"><td colspan="4">Result, ft</td></tr>` +
-    rows.map(([l, f]) => `<tr class="der"><td>${l}</td>${P.map((q) => `<td>${f(q)}</td>`).join('')}</tr>`).join('');
+    `<tr class="grp"><td colspan="7">Result, ft</td></tr>` +
+    rows
+      .map(
+        ([l, f]) =>
+          `<tr class="der"><td>${l}</td>${P.map((q) => `<td>${f(q.n)}</td><td>${f(q.w)}</td>`).join('')}</tr>`,
+      )
+      .join('');
   const c = RK.some((k) => JSON.stringify(app.D[k]) !== JSON.stringify(app.S[k]));
   $('rdOK').disabled = !c;
   $('rdState').textContent = c ? 'Draft, not on the board yet' : 'Same as the board';
@@ -211,6 +202,7 @@ export function closeRD() {
 
 export function init() {
   app.D = null;
+  $('rattr').parentElement.tHead.innerHTML = attrHead(false);
   $('ringBtn').onclick = () => {
     if ($('ringDlg').hidden) openRD();
     else closeRD();
@@ -258,9 +250,21 @@ export function init() {
         v = parseFloat(v);
         if (isNaN(v)) return;
         v = Math.max(0, v);
+        if (k === 'rearFromR') {
+          const mx = fullLotMax(+t.dataset.r);
+          v = Math.max(1, Math.round(v));
+          if (mx != null) v = Math.min(mx, v);
+        }
       }
       if (t.dataset.r != null) app.D[k][+t.dataset.r] = v;
       else app.D[k] = v;
+      // fewer commercial floors lowers the most floors that can fill the whole lot
+      if (k === 'comFl' && e.type === 'change') {
+        const r = +t.dataset.r,
+          mx = fullLotMax(r);
+        if (mx != null && app.D.rearFromR[r] > mx) app.D.rearFromR[r] = mx;
+        dlgRows();
+      }
       ringDraw();
     };
     $('ringDlg').addEventListener('input', rdIn);

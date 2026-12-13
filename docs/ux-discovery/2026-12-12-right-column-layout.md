@@ -42,3 +42,15 @@ Rename it "Storefront types". It is the table of placeholder weights that picks 
 - New e2e screenshots for each tab and the fixed Display at 1440 × 800 and iPad. The layout test checks that only the settings zone scrolls.
 - The existing flows (Building tool, drag, zoom to building, Ring rules, Clear, reload) keep passing.
 - Review afterwards with `ux-superpowers:ux-validate` and a fresh-eyes screenshot review.
+
+## Second pass, 2026-12-12 (built)
+
+- **Inspect tool.** First button on the toolbar, above Building, with a divider. Its menu holds Building, Row, Block. It is the default tool and its menu starts folded.
+- **Isolate and Measurements are always on**, with no switches. Every Inspect selection (building, row, block, industrial shed) is isolated, zoomed in and measured. The Measure toolbar button and the Display switches are removed. Older saves load with both on.
+- **Display** keeps only the four display switches.
+- **Tabs** under the header are text tabs with a blue underline, not a segmented control.
+- **Panel shadows** are no longer cropped.
+- **Background:** slow blue waves drawn by a shader behind the board. They hold still under reduced motion, and in the screenshot tests.
+- **Ring rules** has six input columns: narrow and wide for each ring. Values that are one per ring span both columns.
+- **Floors that fill the whole lot** is a number from 1 up to the ring's commercial floors, and it applies to every building type. Older saves convert "ground floor" to 1 and "commercial floors" to the ring's commercial floors. The one change in outcome: office buildings used to fill the whole lot on every floor under "commercial floors". Now they fill the number set.
+- **Attribute table on the map.** The Table button on the toolbar docks the ring-zone table along the bottom of the map. It shows board values plus Blocks and New buildings counts. Tapping a row highlights that zone's blocks.

@@ -5,6 +5,9 @@ import { ocam, renderer } from '../scene/renderer.js';
 export function init() {
   /* test hook: read-only views for automated tests. Changes nothing. */
   window.__hub = {
+    get app() {
+      return app;
+    },
     get S() {
       return app.S;
     },

@@ -15,10 +15,14 @@ test('header, tabs and Display are fixed, only the settings scroll', async ({ pa
   await page.click('#ptabs [data-tab="massing"]');
   const box = await page.evaluate(() => {
     const r = (id) => document.getElementById(id).getBoundingClientRect().toJSON();
-    const ps = document.getElementById('pscroll'), dm = document.getElementById('dispMod');
+    const ps = document.getElementById('pscroll'),
+      dm = document.getElementById('dispMod');
     return {
-      head: r('rulesMod').top, disp: r('dispMod'), mods: r('mods'),
-      scrolls: ps.scrollHeight > ps.clientHeight, dispScrolls: dm.scrollHeight > dm.clientHeight,
+      head: r('rulesMod').top,
+      disp: r('dispMod'),
+      mods: r('mods'),
+      scrolls: ps.scrollHeight > ps.clientHeight,
+      dispScrolls: dm.scrollHeight > dm.clientHeight,
       modsScrolls: document.getElementById('mods').scrollHeight > document.getElementById('mods').clientHeight,
     };
   });
@@ -40,33 +44,34 @@ test('tabs show one group at a time and are remembered', async ({ page }) => {
   for (const t of ['streets', 'massing', 'uses', 'board', 'massing']) {
     await page.click(`#ptabs [data-tab="${t}"]`);
     expect(await visible()).toBe(t);
-    await expect(page.locator(`#ptabs [data-tab="${t}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(`#ptabs [data-tab="${t}"]`)).toHaveAttribute('aria-selected', 'true');
   }
   await page.reload();
   await open(page, { keepStorage: true });
   expect(await visible()).toBe('massing');
 });
 
-test('Display has titles only, the selection switch, Isolate and Measurements', async ({ page }) => {
+test('Display has the display switches only, titles only', async ({ page }) => {
   await open(page);
   const d = page.locator('#dispMod');
-  await expect(d.locator('#scope button')).toHaveText(['Building', 'Row', 'Block']);
   await expect(d.locator('label')).toHaveText([
-    'Isolate selection', 'Measurements', 'Zone volumes and use colors', 'Storefront colors',
-    'Zone outlines on the ground', 'Street and block dimensions',
+    'Zone volumes and use colors',
+    'Storefront colors',
+    'Zone outlines on the ground',
+    'Street and block dimensions',
   ]);
-  await expect(d.locator('.tag')).toHaveCount(0);
+  await expect(d.locator('.tag, #scope, #iso, #meas')).toHaveCount(0);
   await d.locator('label', { hasText: 'Zone outlines on the ground' }).click();
   expect(await hub(page, () => __hub.S.outlines)).toBe(false);
-  await d.locator('#scope [data-s="row"]').click();
-  expect(await hub(page, () => __hub.S.scope)).toBe('row');
 });
 
 test('no all-caps text anywhere', async ({ page }) => {
   await open(page);
   await page.click('#ringBtn');
   const caps = await page.evaluate(() =>
-    [...document.querySelectorAll('body *')].filter((e) => getComputedStyle(e).textTransform === 'uppercase').map((e) => e.id || e.className),
+    [...document.querySelectorAll('body *')]
+      .filter((e) => getComputedStyle(e).textTransform === 'uppercase')
+      .map((e) => e.id || e.className),
   );
   expect(caps).toEqual([]);
 });

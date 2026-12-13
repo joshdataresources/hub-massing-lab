@@ -55,7 +55,8 @@ export function massing(cfg, b) {
     break;
   }
   const nBase = fl.filter((f) => f[1] !== 'res').length,
-    full = cfg.rearFromR[r] === 'c' ? Math.max(1, nBase) : 1;
+    // floors from the ground that fill the whole lot: the number set for the ring, at most the commercial floors, at least 1
+    full = Math.min(Math.max(1, Math.round(+cfg.rearFromR[r]) || 1), Math.max(1, nBase));
   const bx = [];
   let y = 0;
   fl.forEach((f, j) => {

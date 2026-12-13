@@ -16,7 +16,7 @@ for (const [name, w, h] of [
       for (const el of document.querySelectorAll('.rail, #rulesMod, #dispMod')) {
         if (el.hidden || !el.offsetParent) continue;
         const r = el.getBoundingClientRect();
-        if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1)
+        if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)
           bad.push(`${el.id || el.className} ${JSON.stringify(r)}`);
       }
       const se = document.scrollingElement;

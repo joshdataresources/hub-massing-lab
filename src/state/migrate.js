@@ -1,6 +1,17 @@
 import { app } from '../app.js';
 
+/**
+ * Older saves set the floors that fill the whole lot as 'g' (ground floor) or 'c' (commercial floors).
+ * It is now a number of floors from the ground: 'g' becomes 1, 'c' becomes the ring's commercial floors.
+ */
+export const fullLotFloors = (v, comFl) =>
+  v === 'g' ? 1 : v === 'c' ? Math.max(1, comFl | 0) : Math.max(1, Math.round(+v) || 1);
+
 export function init() {
   if (!['inspect', 'zone', 'street', 'eye', 'custom'].includes(app.S.tool)) app.S.tool = 'inspect';
   if (app.S.open && app.S.open['Lots and streets'] === undefined) app.S.open['Lots and streets'] = true;
+  // Inspect always isolates and measures now. Older saves may have them off.
+  app.S.isolate = true;
+  app.S.measure = true;
+  app.S.rearFromR = [0, 1, 2].map((r) => fullLotFloors((app.S.rearFromR || [])[r], (app.S.comFl || [])[r]));
 }

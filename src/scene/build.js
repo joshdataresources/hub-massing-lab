@@ -16,6 +16,7 @@ import { ghosting, selList } from '../state/selection.js';
 import { placeAt } from '../tools/building.js';
 import { card } from '../ui/building-card.js';
 import { legend } from '../ui/legend.js';
+import { refreshAttr } from '../ui/attr-dock.js';
 import { mixRows } from '../ui/rules-module.js';
 import { $, clamp } from '../util.js';
 
@@ -336,6 +337,7 @@ export function build() {
   highlight();
   card();
   mixRows();
+  refreshAttr();
   save();
   if (app.focusNext) {
     app.focusNext = false;

@@ -218,16 +218,6 @@ export function init2() {
       card();
     }
   };
-  $('iso').onchange = (e) => {
-    app.S.isolate = e.target.checked;
-    if (app.S.isolate && app.sel) app.focusNext = true;
-    rebuild();
-  };
-  $('meas').onchange = (e) => {
-    app.S.measure = e.target.checked;
-    save();
-    highlight();
-  };
   $('pal').onclick = (e) => {
     const b = e.target.closest('button');
     if (!b) return;

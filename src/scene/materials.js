@@ -43,6 +43,9 @@ export function readColors() {
     '--door',
     '--rule',
     '--dim',
+    '--wave-a',
+    '--wave-b',
+    '--wave-c',
   ]) {
     probe.hidden = false;
     probe.style.color = `var(${v})`;
