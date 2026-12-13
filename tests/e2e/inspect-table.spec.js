@@ -338,6 +338,11 @@ test('inspecting a building turns to its street and draws its dimensions from it
   expect(all).toContain(`${f(b.rear)} ft rear yard:`);
   expect(all).toContain(`Street width ${f(b.W)} ft`);
   if (b.lim > b.cap) expect(all).toContain(`= ${f(b.lim)} ft`);
+  // the envelope (red) is what the rules allow. This building's own slope, from its lower built wall,
+  // is a blue measurement.
+  if (b.swBuilt < b.swA - 0.5) expect(all).toContain(`${b.slope}:1 from the ${f(b.swBuilt)} ft built wall`);
+  const blue = await page.locator('#labels .lbl', { hasText: 'Max height' }).evaluate((e) => getComputedStyle(e).color);
+  expect(blue).toBe('rgb(37, 99, 235)');
   // the street wall label sits left of the height label, like the diagram
   const x = async (t) => (await page.locator('#labels .lbl', { hasText: t }).first().boundingBox()).x;
   expect(await x('Street wall')).toBeLessThan(await x('Max height'));

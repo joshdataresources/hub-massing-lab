@@ -43,6 +43,7 @@ export function readColors() {
     '--door',
     '--rule',
     '--dim',
+    '--meas',
     '--wave-a',
     '--wave-b',
     '--wave-c',

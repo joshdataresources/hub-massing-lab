@@ -113,7 +113,7 @@ function measureNew(b, P, push, lab) {
     const D = [];
     for (const q of [P(uR, vr, b.H), P(uR, vr, b.lim), P(uR - 5, vr, b.lim), P(uR + 5, vr, b.lim)])
       D.push(q.x, q.y, q.z);
-    const dl = dashSeg(D, C.dim, [4, 3]);
+    const dl = dashSeg(D, C.meas, [4, 3]);
     dl.userData.meas = true;
     app.selG.add(dl);
     const pts = b.ptsUsed ? S.pts * 10 : 0,
@@ -127,10 +127,10 @@ function measureNew(b, P, push, lab) {
   }
   if (b.tH > 0)
     lab.push({ p: P((b.u0 + b.u1) / 2, vr / 2, b.Hall + 14), t: `tower +${fmt(b.tH)} ft, ${fmt(b.Hall)} ft in all` });
-  // setback slope: the envelope draws it up to the cap, solid. Dashed red carries the same line on
-  // above the cap, past the top, so floors above the cap show against it.
+  // Setback slope. The envelope draws it solid from the allowed street wall to the cap. Dashed red
+  // carries the same line on above the cap, past the top, so floors above the cap show against it.
   if (b.nf > b.np) {
-    const y0 = S.slopeFrom === 'built' ? b.swBuilt : b.swA,
+    const y0 = b.swA,
       v0 = Math.min(Math.max(0, (b.cap - y0) / b.slope), vr),
       h0 = y0 + b.slope * v0;
     let yT = Math.max(b.lim, b.H) + 20,
@@ -147,6 +147,26 @@ function measureNew(b, P, push, lab) {
       app.selG.add(sl);
     }
     lab.push({ p: P(eL, vT, yT + 12), c, cls: 'env', t: `Setback slope ${num(b.slope)}:1` });
+    // This building's own slope, when the rule starts it at a built wall lower than the max:
+    // a blue measurement, inside the envelope.
+    if (S.slopeFrom === 'built' && b.swBuilt < b.swA - 0.5) {
+      let yB = b.H + 10,
+        vB = (yB - b.swBuilt) / b.slope;
+      if (vB > vr) {
+        vB = vr;
+        yB = b.swBuilt + b.slope * vr;
+      }
+      const D = [];
+      for (const u of [b.u0, b.u1]) for (const q of [P(u, 0, b.swBuilt), P(u, vB, yB)]) D.push(q.x, q.y, q.z);
+      const bl = fat(D, C.meas, 1.5, [4, 3]);
+      bl.userData.meas = true;
+      app.selG.add(bl);
+      lab.push({
+        p: P(eL, vB, yB),
+        c,
+        t: `${num(b.slope)}:1 from the ${fmt(b.swBuilt)} ft built wall`,
+      });
+    }
     lab.push({ p: P((b.u0 + b.u1) / 2, b.d / 2, b.swBuilt + 10), t: `setback ${fmt(b.d)} ft` });
     // Layered: the floors above the cap step back again
     const up = b.boxes.find((q) => q.kind === 'pts' && q.v0 > b.d + 0.5);
@@ -216,8 +236,9 @@ export function highlight() {
         nf = Math.min(b.full || 1, b.fl.length),
         gH = sumH(b.fl.slice(0, nf)) || app.S.comH,
         stp = Math.min(app.S.stepMinR[b.r] || 0, vr - 1),
-        // the slope starts where the rule starts it: the built or the allowed street wall
-        base = app.S.slopeFrom === 'built' ? b.swBuilt : b.swA,
+        // The red envelope is what the rules allow on this lot: the street wall at its max, the slope
+        // from there to the cap, then where points floors may go. The blue measurements show the building.
+        base = b.swA,
         vCap = Math.min(Math.max(0, (b.cap - base) / b.slope), vr - 1),
         dc = Math.min(Math.max(stp, vCap), vr - 1),
         // where floors above the cap may go, by the points setback (see rules/massing.js)
@@ -348,7 +369,7 @@ export function highlight() {
     }
   }
   if (M.length) {
-    const ml = lineSeg(M, C.dim, 1, true);
+    const ml = lineSeg(M, C.meas, 1, true);
     ml.userData.meas = true;
     app.selG.add(ml);
   }

@@ -48,7 +48,7 @@
   position: absolute;
   transform: translate(-50%, -50%);
   background: none;
-  color: var(--dim);
+  color: var(--meas);
   font:
     600 11px/14px 'JetBrains Mono',
     ui-monospace,
