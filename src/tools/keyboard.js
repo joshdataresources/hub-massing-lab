@@ -3,6 +3,8 @@ import { app } from '../app.js';
 import { zoomBy } from '../scene/cameras.js';
 import { ocam } from '../scene/renderer.js';
 import { setClear, setReset } from './clear.js';
+import { toolTo } from '../ui/flyout.js';
+import { closeRD } from '../ui/ring-dialog.js';
 import { $ } from '../util.js';
 
 export function init() {
@@ -19,6 +21,14 @@ export function init() {
       setReset(false);
       return;
     }
+    if (e.key === 'Escape' && !$('ringDlg').hidden) {
+      closeRD();
+      return;
+    }
+    if (e.key === 'Escape' && app.S.tool === 'inspect') {
+      toolTo('view');
+      return;
+    }
     if (
       (e.key === 'Escape' && !$('addPop').hidden) ||
       (e.key === 'Escape' && ['custom', 'street', 'stn', 'zone'].includes(app.S.tool))
@@ -27,11 +37,12 @@ export function init() {
       return;
     }
     const k = e.key.toLowerCase(),
+      // The board moves the way the key points, like left and right: up moves it up the screen.
       dir = {
-        arrowup: [0, 1],
-        w: [0, 1],
-        arrowdown: [0, -1],
-        s: [0, -1],
+        arrowup: [0, -1],
+        w: [0, -1],
+        arrowdown: [0, 1],
+        s: [0, 1],
         arrowleft: [1, 0],
         a: [1, 0],
         arrowright: [-1, 0],

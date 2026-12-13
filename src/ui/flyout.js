@@ -3,7 +3,7 @@ import { rebuild } from '../scene/build.js';
 import { fitView, useCam } from '../scene/cameras.js';
 import { ocam, renderer } from '../scene/renderer.js';
 import { save } from '../state/save.js';
-import { customTap } from '../tools/building.js';
+import { clearRingOverrides, customTap } from '../tools/building.js';
 import { addStation } from '../tools/station.js';
 import { syncUI } from './sync.js';
 import { $ } from '../util.js';
@@ -106,10 +106,7 @@ export function init3() {
         return;
       }
       if (w.dataset.w === 'convert') {
-        for (let f = 0; f < 4; f++) {
-          const fk = `${r.bk.i},${r.bk.k},${f}`;
-          for (const key in app.S.bo) if (key.startsWith(fk + ':') && app.S.bo[key].ring) delete app.S.bo[key].ring;
-        }
+        clearRingOverrides(r.bk);
         app.bypassWarn = true;
       } else {
         app.pendVar = r.target;
@@ -143,15 +140,28 @@ export function init3() {
     rebuild();
   };
   $('addDone').onclick = () => {
-    app.popFold = true;
-    app.featMode = false;
-    app.S.tool = 'inspect';
-    app.streetMode = null;
-    app.parkMode = false;
-    app.ringWarn = null;
-    app.pendVar = null;
-    $('addPop').hidden = true;
-    syncUI();
-    rebuild();
+    toolTo('inspect');
   };
+}
+
+/**
+ * Leave the current tool for Inspect, or with 'view' turn every tool off: taps select nothing,
+ * the board shows everything and the view still moves.
+ */
+export function toolTo(tool) {
+  app.popFold = true;
+  app.featMode = false;
+  app.S.tool = tool;
+  if (tool === 'view') {
+    app.sel = null;
+    app.blockMode = false;
+    app.oneMode = false;
+  }
+  app.streetMode = null;
+  app.parkMode = false;
+  app.ringWarn = null;
+  app.pendVar = null;
+  $('addPop').hidden = true;
+  syncUI();
+  rebuild();
 }

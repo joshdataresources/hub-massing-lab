@@ -31,7 +31,8 @@ export function renderTags() {
 
 export function setLabels(list) {
   app.labels = list;
-  $('labels').innerHTML = list.map((l) => `<span class="lbl">${l.t}</span>`).join('');
+  // cls adds classes. c, a point in the world, puts the label on the far side of its anchor from c.
+  $('labels').innerHTML = list.map((l) => `<span class="lbl${l.cls ? ' ' + l.cls : ''}">${l.t}</span>`).join('');
   app.labelEls = [...$('labels').children];
 }
 

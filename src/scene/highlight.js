@@ -2,12 +2,12 @@ import THREE from '../three-global.js';
 import { app } from '../app.js';
 import { centerXY, interXY } from '../layout/hub.js';
 import { sumH } from '../rules/floors.js';
-import { boxEdges, clearGroup, fat, lineSeg } from './geometry.js';
+import { boxEdges, clearGroup, dashSeg, fat, lineSeg } from './geometry.js';
 import { pv } from './loop.js';
 import { C } from './materials.js';
 import { setLabels } from './overlays.js';
 import { selList } from '../state/selection.js';
-import { fmt } from '../util.js';
+import { clamp, fmt } from '../util.js';
 
 export function selRect(an) {
   const pts = [];
@@ -66,6 +66,95 @@ export function computeAnchor() {
       a[4] = Math.max(a[4], w[5]);
     }
   return new THREE.Vector3((a[0] + a[1]) / 2, a[2], (a[3] + a[4]) / 2);
+}
+
+const num = (x) => String(+(+x).toFixed(2)),
+  // cap, slope and corner height are test values until the rules are written
+  PH = ', <i>placeholder</i>';
+
+/**
+ * Dimension lines for a new building, like a zoning diagram: the street wall against its limit,
+ * the height against the cap, what points add, the setback slope, the rear yard and the street.
+ * Every number comes from the building's rules. P(u, v, y) is a point on its frontage: u along
+ * the street, v back from the street line, y up.
+ */
+function measureNew(b, P, push, lab) {
+  // The street wall goes at the end of the frontage on the left of the view, the height at the right end.
+  app.cam.updateMatrixWorld();
+  const sx = (u) => P(u, 0, 0).project(app.cam).x,
+    [eL, eR] = sx(b.u0) <= sx(b.u1) ? [b.u0, b.u1] : [b.u1, b.u0],
+    out = (u) => (u === b.u0 ? -16 : 16);
+  const S = app.S,
+    Ld = S.lotD,
+    vr = Ld - b.rear,
+    uL = eL + out(eL),
+    uR = eR + out(eR),
+    c = P((b.u0 + b.u1) / 2, vr / 2, b.H / 2),
+    vdim = (u, v, y0, y1) =>
+      push(P(u, v, y0), P(u, v, y1), P(u - 5, v, y0), P(u + 5, v, y0), P(u - 5, v, y1), P(u + 5, v, y1)),
+    ddim = (u, v0, v1, y) =>
+      push(P(u, v0, y), P(u, v1, y), P(u - 5, v0, y), P(u + 5, v0, y), P(u - 5, v1, y), P(u + 5, v1, y));
+  // street wall: allowed against built
+  vdim(uL, 0, 0, b.swBuilt);
+  lab.push({
+    p: P(uL, 0, b.swBuilt / 2),
+    c,
+    t: `<b>Street wall</b><br>${S.swMode === 'fixed' ? `${fmt(b.swA)} ft max, fixed` : `${fmt(clamp(b.W, 60, 100))} ft × ${num(b.m)} = ${fmt(b.swA)} ft max`}<br>${fmt(b.swBuilt)} ft built`,
+  });
+  // street width, out from the street line
+  ddim(uL, 0, -b.W, 0);
+  lab.push({ p: P(uL, -b.W / 2, 0), c, t: `Street width ${fmt(b.W)} ft` });
+  // height: built against the cap, then what points and corners add, dashed
+  vdim(uR, vr, 0, b.H);
+  lab.push({
+    p: P(uR, vr, b.H / 2),
+    c,
+    t: `<b>Max height</b><br>${b.small ? `${fmt(b.lim)} ft, small lot` : `${fmt(b.cap)} ft cap${PH}`}<br>${fmt(b.H)} ft built`,
+  });
+  if (b.lim > b.H + 0.5) {
+    const D = [];
+    for (const q of [P(uR, vr, b.H), P(uR, vr, b.lim), P(uR - 5, vr, b.lim), P(uR + 5, vr, b.lim)])
+      D.push(q.x, q.y, q.z);
+    const dl = dashSeg(D, C.dim, [4, 3]);
+    dl.userData.meas = true;
+    app.selG.add(dl);
+    const pts = b.ptsUsed ? S.pts * 10 : 0,
+      corner = b.lim - b.cap - pts,
+      add = [
+        ...(pts ? [`+${fmt(pts)} ft with ${S.pts} points`] : []),
+        ...(corner > 0.5 ? [`+${fmt(corner)} ft corner${PH}`] : []),
+      ];
+    if (add.length)
+      lab.push({ p: P(uR, vr, (b.H + b.lim) / 2), c, cls: 'pts', t: `${add.join('<br>')}<br>= ${fmt(b.lim)} ft` });
+  }
+  if (b.tH > 0)
+    lab.push({ p: P((b.u0 + b.u1) / 2, vr / 2, b.Hall + 14), t: `tower +${fmt(b.tH)} ft, ${fmt(b.Hall)} ft in all` });
+  // setback slope, dashed red on both sides, from the street wall it starts at, up past the top
+  if (b.nf > b.np) {
+    const y0 = S.slopeFrom === 'built' ? b.swBuilt : b.swA;
+    let yT = Math.max(b.lim, b.H) + 20,
+      vT = (yT - y0) / b.slope;
+    if (vT > vr) {
+      vT = vr;
+      yT = y0 + b.slope * vr;
+    }
+    const D = [];
+    for (const u of [b.u0, b.u1]) for (const q of [P(u, 0, y0), P(u, vT, yT)]) D.push(q.x, q.y, q.z);
+    const sl = fat(D, '#ef4444', 2, [5, 4]);
+    sl.userData.meas = true;
+    app.selG.add(sl);
+    lab.push({ p: P(eL, vT, yT + 12), c, cls: 'env', t: `Setback slope ${num(b.slope)}:1${PH}` });
+    lab.push({ p: P((b.u0 + b.u1) / 2, b.d / 2, b.swBuilt + 10), t: `setback ${fmt(b.d)} ft` });
+  }
+  // rear yard, and the floors that fill it
+  if (b.rear > 0.5) {
+    ddim(uR, vr, Ld, 0);
+    lab.push({
+      p: P(uR, (vr + Ld) / 2, 0),
+      c,
+      t: `${fmt(b.rear)} ft rear yard:<br>${b.full <= 1 ? 'ground floor only' : `floors 1 to ${b.full} only`}`,
+    });
+  }
 }
 
 export function highlight() {
@@ -165,6 +254,7 @@ export function highlight() {
         );
     }
     if (app.S.measure) {
+      // frontage along the street
       push(
         P(b.u0, off, 0),
         P(b.u1, off, 0),
@@ -172,31 +262,18 @@ export function highlight() {
         P(b.u0, off + 6, 0),
         P(b.u1, off - 6, 0),
         P(b.u1, off + 6, 0),
-        P(b.u0, off, 0),
-        P(b.u0, off, b.Hall),
       );
-      lab.push(
-        {
-          p: P((b.u0 + b.u1) / 2, off - 30, 0),
-          t: `${fmt(w)} ft, ${b.n} lot${b.n > 1 ? 's' : ''}`,
-        },
-        {
+      lab.push({
+        p: P((b.u0 + b.u1) / 2, off - 30, 0),
+        t: `${fmt(w)} ft, ${b.n} lot${b.n > 1 ? 's' : ''}`,
+      });
+      if (b.swA) measureNew(b, P, push, lab);
+      else {
+        push(P(b.u0, off, 0), P(b.u0, off, b.Hall), P(b.u0, off - 6, b.Hall), P(b.u0, off + 6, b.Hall));
+        lab.push({
           p: P(b.u0, off, b.Hall + 14),
           t: `${fmt(b.Hall)} ft`,
-        },
-      );
-      if (b.swBuilt && b.nf > b.np) {
-        push(P(b.u0, off - 6, b.swBuilt), P(b.u0, off + 6, b.swBuilt));
-        lab.push(
-          {
-            p: P(b.u0, off - 70, b.swBuilt),
-            t: `street wall ${fmt(b.swBuilt)} ft`,
-          },
-          {
-            p: P((b.u0 + b.u1) / 2, b.d / 2, b.swBuilt + 10),
-            t: `setback ${fmt(b.d)} ft`,
-          },
-        );
+        });
       }
     }
   } else if (app.S.measure && app.sel.kind === 'row') {

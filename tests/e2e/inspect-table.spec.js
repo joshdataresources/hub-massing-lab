@@ -1,6 +1,6 @@
 import { TARGET, test, expect, open, settle } from './fixtures.js';
 
-// Inspect tool, the ring-zone table on the map, and the six-column Ring rules. Build only.
+// Inspect tool, the ring-zone table on the map, Ring rules laid out like that table, dimensions. Build only.
 test.skip(TARGET === 'original', 'new layout only');
 
 const hub = (page, fn, arg) => page.evaluate(fn, arg);
@@ -22,12 +22,12 @@ async function tapRoof(page, i, k) {
   await settle(page);
 }
 
-test('Inspect is the first tool, its menu starts folded and opens from the button', async ({ page }) => {
+test('Inspect is the first tool, its menu starts folded and opens on hover', async ({ page }) => {
   await open(page);
   await expect(page.locator('.rail .ri').first()).toHaveAttribute('data-rt', 'inspect');
   await expect(page.locator('[data-rt="inspect"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#addPop')).toBeHidden();
-  await page.click('[data-rt="inspect"]');
+  await page.hover('[data-rt="inspect"]');
   await expect(page.locator('#addPop')).toBeVisible();
   await expect(page.locator('#addTitle')).toHaveText('Inspect');
   await expect(page.locator('#scope button')).toHaveText(['Building', 'Row', 'Block']);
@@ -53,7 +53,7 @@ test('every Inspect tap isolates, zooms and measures, also after using the Build
   expect(await page.evaluate(() => __hub.S.isolate && __hub.S.measure)).toBe(true);
   // row and block scopes isolate too
   await page.click('#fit');
-  await page.click('[data-rt="inspect"]'); // opens the Inspect menu
+  await page.hover('[data-rt="inspect"]'); // opens the Inspect menu
   await page.click('#scope [data-s="block"]');
   await settle(page);
   await tapRoof(page, 4, 4);
@@ -105,32 +105,47 @@ test('the Table button docks the ring-zone table on the map, rows highlight zone
   expect(await hub(page, () => __hub.app.attrZone)).toBe(null);
 });
 
-test('Ring rules has narrow and wide columns for each ring', async ({ page }) => {
+test('Ring rules: one row per ring and one column per rule, like the attribute table', async ({ page }) => {
   await open(page);
   await page.click('#ringBtn');
-  const row = (l) => page.locator('#rtb2 tr', { has: page.locator('td', { hasText: l }) }).first();
-  await expect(page.locator('#ringDlg thead tr.nw th')).toHaveText([
-    'Narrow',
-    'Wide',
-    'Narrow',
-    'Wide',
-    'Narrow',
-    'Wide',
+  const rows = page.locator('#rtb2 tr');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.locator('td:first-child')).toHaveText([/^Ring 1/, /^Ring 2/, /^Ring 3/]);
+  // narrow and wide pairs under one heading each
+  await expect(page.locator('#rth2 th.grp')).toHaveText([
+    'Street wall multiple',
+    'Cap, ft',
+    'Slope, ft up per ft back',
   ]);
-  for (const l of ['Street wall multiple', 'Cap, ft', 'Slope, ft up per ft back'])
-    await expect(row(l).locator('input')).toHaveCount(6);
-  for (const l of [
-    'Minimum street wall, ft',
-    'Smallest setback, ft',
-    'Floors that fill the whole lot',
-    'Commercial floors',
-  ])
-    await expect(row(l).locator('input')).toHaveCount(3);
-  // narrow, wide order per ring
-  const caps = await row('Cap, ft')
-    .locator('input')
-    .evaluateAll((es) => es.map((e) => e.dataset.d + e.dataset.r));
-  expect(caps).toEqual(['capN0', 'capW0', 'capN1', 'capW1', 'capN2', 'capW2']);
+  await expect(page.locator('#rth2 tr.nw th')).toHaveText(['Narrow', 'Wide', 'Narrow', 'Wide', 'Narrow', 'Wide']);
+  // every ring row has the same inputs, in the attribute table's order
+  const order = [
+    'minLotSF',
+    'lotsMax',
+    'mN',
+    'mW',
+    'minWallR',
+    'capN',
+    'capW',
+    'slopeN',
+    'slopeW',
+    'stepMinR',
+    'rearR',
+    'rearFromR',
+    'comFl',
+  ];
+  for (const r of [0, 1, 2])
+    expect(
+      await rows
+        .nth(r)
+        .locator('input')
+        .evaluateAll((es) => es.map((e) => e.dataset.d + e.dataset.r)),
+    ).toEqual(order.map((k) => k + r));
+  // whole-board values sit under the table
+  await expect(page.locator('#rglob [data-d]')).toHaveCount(3);
+  await expect(page.locator('#rglob label')).toHaveText([/^Points available/, /^Slope starts at/, /^Corner buildings/]);
+  // the result rows are rings too
+  await expect(page.locator('#rtd2 tr')).toHaveCount(3);
   // floors that fill the whole lot: whole floors from 1 to the ring's commercial floors
   const full = page.locator('#rtb2 [data-d="rearFromR"][data-r="0"]');
   await expect(full).toHaveAttribute('min', '1');
@@ -148,8 +163,9 @@ test('Ring rules has narrow and wide columns for each ring', async ({ page }) =>
   expect(await hub(page, () => __hub.S.rearFromR)).toEqual([3, 1, 1]);
   expect(await gfa()).toBeGreaterThan(before);
   await page.click('#ringBtn');
+  await page.locator('#rtb2').scrollIntoViewIfNeeded();
   await parkPointer(page);
-  await expect(page).toHaveScreenshot('ring-rules-columns.png');
+  await expect(page).toHaveScreenshot('ring-rules-table.png');
 });
 
 test('a reload always starts on Inspect, even after using another tool', async ({ page }) => {
@@ -164,15 +180,28 @@ test('a reload always starts on Inspect, even after using another tool', async (
   }
 });
 
-test('Ring rules inputs are right-justified, one-per-ring values sit under Wide', async ({ page }) => {
+test('Ring rules inputs line up in columns under their headings and fit the dialog', async ({ page }) => {
   await open(page);
   await page.click('#ringBtn');
-  const right = (sel) => page.locator(sel).evaluate((e) => Math.round(e.getBoundingClientRect().right));
-  for (const r of [0, 1, 2]) {
-    const wide = await right(`#rtb2 [data-d="capW"][data-r="${r}"]`);
-    for (const k of ['minWallR', 'stepMinR', 'rearR', 'rearFromR', 'comFl', 'minLotSF', 'lotsMax'])
-      expect(Math.abs((await right(`#rtb2 [data-d="${k}"][data-r="${r}"]`)) - wide)).toBeLessThanOrEqual(1);
+  const box = (sel) => page.locator(sel).evaluate((e) => e.getBoundingClientRect().toJSON());
+  for (const k of ['minLotSF', 'mN', 'mW', 'capW', 'rearFromR', 'comFl']) {
+    const xs = [];
+    for (const r of [0, 1, 2]) xs.push(Math.round((await box(`#rtb2 [data-d="${k}"][data-r="${r}"]`)).left));
+    expect(new Set(xs).size).toBe(1);
   }
+  // Narrow sits left of Wide inside each pair
+  expect((await box('#rtb2 [data-d="capN"][data-r="0"]')).right).toBeLessThan(
+    (await box('#rtb2 [data-d="capW"][data-r="0"]')).left,
+  );
+  expect(
+    await page
+      .locator('#rtb2 input')
+      .first()
+      .evaluate((e) => getComputedStyle(e).textAlign),
+  ).toBe('right');
+  // on a laptop the whole table fits without scrolling sideways
+  const sc = page.locator('#rtb2').locator('xpath=ancestor::div[contains(@class,"scroll")][1]');
+  expect(await sc.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
 });
 
 test('Block tool can make a whole block Existing row houses, outside the rings', async ({ page }) => {
@@ -185,12 +214,9 @@ test('Block tool can make a whole block Existing row houses, outside the rings',
   expect(await hub(page, () => __hub.S.addRing)).toBe('ex');
   // the pointer stays on the menu: moving it over the board folds the menu away
   await expect(page.locator('#addPop')).toHaveScreenshot('block-existing-menu.png');
-  // block 4,4 is Ring 1 with buildings, so the app asks first
+  // block 4,4 is Ring 1 with buildings. The Block tool rebuilds it right away, no question first.
   await tapRoof(page, 4, 4);
-  await expect(page.locator('#ringWarn')).toBeVisible();
-  await expect(page.locator('#wConv')).toHaveText('Rebuild the block as Existing');
-  await page.click('#wConv');
-  await settle(page);
+  await expect(page.locator('#ringWarn')).toBeHidden();
   expect(await hub(page, () => __hub.S.zones[4 * 9 + 4])).toBe('ex');
   const types = await hub(page, () => [...new Set(__hub.B.filter((b) => b.i === 4 && b.k === 4).map((b) => b.type))]);
   expect(types).toEqual(['exist']);
@@ -204,4 +230,108 @@ test('Block tool can make a whole block Existing row houses, outside the rings',
   await page.click('#tableBtn');
   const r1 = await hub(page, () => __hub.S.zones.filter((z) => z === 'r1').length);
   await expect(page.locator('#attrBody tr').nth(0).locator('td').nth(1)).toHaveText(String(r1));
+});
+
+test('Block tool switches a built block to another ring without asking', async ({ page }) => {
+  await open(page);
+  await page.click('[data-rt="block"]');
+  await settle(page);
+  await page.click('#rpick [data-rp="r3"]');
+  expect(await hub(page, () => __hub.S.zones[4 * 9 + 4])).toBe('r1');
+  await tapRoof(page, 4, 4);
+  await expect(page.locator('#ringWarn')).toBeHidden();
+  expect(await hub(page, () => __hub.S.zones[4 * 9 + 4])).toBe('r3');
+  expect(
+    await hub(page, () => [...new Set(__hub.B.filter((b) => b.i === 4 && b.k === 4 && b.fk).map((b) => b.zone))]),
+  ).toEqual(['r3']);
+});
+
+test('the pressed Inspect button or Escape turns Inspect off, taps then select nothing', async ({ page }) => {
+  await open(page);
+  const insp = page.locator('[data-rt="inspect"]');
+  await tapRoof(page, 4, 4);
+  expect(await hub(page, () => __hub.sel && __hub.sel.kind)).toBe('b');
+  // pressed again: off, nothing selected, nothing isolated
+  await insp.click();
+  await settle(page);
+  expect(await hub(page, () => __hub.S.tool)).toBe('view');
+  await expect(insp).toHaveAttribute('aria-pressed', 'false');
+  expect(await hub(page, () => __hub.sel)).toBe(null);
+  await expect(page.locator('#addPop')).toBeHidden();
+  await expect(page.locator('#hint')).toHaveText(/Pick Inspect or another tool/);
+  await tapRoof(page, 4, 4);
+  expect(await hub(page, () => __hub.sel)).toBe(null);
+  // pressed once more: on, with its menu open
+  await insp.click();
+  await settle(page);
+  expect(await hub(page, () => __hub.S.tool)).toBe('inspect');
+  await expect(page.locator('#addPop')).toBeVisible();
+  // Escape turns it off too
+  await page.mouse.move(700, 400);
+  await page.keyboard.press('Escape');
+  await settle(page);
+  expect(await hub(page, () => __hub.S.tool)).toBe('view');
+  await expect(insp).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('Escape closes Ring rules before it turns Inspect off', async ({ page }) => {
+  await open(page);
+  await page.click('#ringBtn');
+  await page.mouse.move(700, 400);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#ringDlg')).toBeHidden();
+  expect(await hub(page, () => __hub.S.tool)).toBe('inspect');
+});
+
+test('arrow keys move the board the way they point', async ({ page }) => {
+  await open(page);
+  await page.mouse.move(700, 400);
+  const at = () => hub(page, () => __hub.screen(0, 0, 0));
+  for (const [key, dx, dy] of [
+    ['ArrowUp', 0, -1],
+    ['ArrowDown', 0, 1],
+    ['ArrowLeft', -1, 0],
+    ['ArrowRight', 1, 0],
+  ]) {
+    const a = await at();
+    await page.keyboard.press(key);
+    await settle(page);
+    const b = await at();
+    if (dy) expect(Math.sign(Math.round(b.y - a.y))).toBe(dy);
+    if (dx) expect(Math.sign(Math.round(b.x - a.x))).toBe(dx);
+  }
+});
+
+test('inspecting a building turns to its street and draws its dimensions from its rules', async ({ page }) => {
+  await open(page);
+  await tapRoof(page, 4, 4);
+  const b = await hub(page, () => {
+    const b = __hub.B.find((x) => x.fk === __hub.sel.fk && x.start === __hub.sel.start);
+    return {
+      W: b.W,
+      m: b.m,
+      swA: b.swA,
+      swBuilt: b.swBuilt,
+      cap: b.cap,
+      H: b.H,
+      lim: b.lim,
+      slope: b.slope,
+      rear: b.rear,
+    };
+  });
+  const labels = await page.locator('#labels .lbl').allInnerTexts();
+  const all = labels.join('\n');
+  const f = (n) => Math.round(n).toLocaleString('en-US');
+  expect(all).toContain(`Street wall\n${f(b.W)} ft × ${b.m} = ${f(b.swA)} ft max\n${f(b.swBuilt)} ft built`);
+  expect(all).toContain(`Max height\n${f(b.cap)} ft cap, placeholder\n${f(b.H)} ft built`);
+  expect(all).toContain(`Setback slope ${b.slope}:1, placeholder`);
+  expect(all).toContain(`${f(b.rear)} ft rear yard:`);
+  expect(all).toContain(`Street width ${f(b.W)} ft`);
+  if (b.lim > b.cap) expect(all).toContain(`= ${f(b.lim)} ft`);
+  // the street wall label sits left of the height label, like the diagram
+  const x = async (t) => (await page.locator('#labels .lbl', { hasText: t }).first().boundingBox()).x;
+  expect(await x('Street wall')).toBeLessThan(await x('Max height'));
+  await parkPointer(page);
+  await settle(page);
+  await expect(page).toHaveScreenshot('inspect-dimensions.png');
 });

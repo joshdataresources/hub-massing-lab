@@ -54,3 +54,11 @@ Rename it "Storefront types". It is the table of placeholder weights that picks 
 - **Ring rules** has six input columns: narrow and wide for each ring. Values that are one per ring span both columns.
 - **Floors that fill the whole lot** is a number from 1 up to the ring's commercial floors, and it applies to every building type. Older saves convert "ground floor" to 1 and "commercial floors" to the ring's commercial floors. The one change in outcome: office buildings used to fill the whole lot on every floor under "commercial floors". Now they fill the number set.
 - **Attribute table on the map.** The Table button on the toolbar docks the ring-zone table along the bottom of the map. It shows board values plus Blocks and New buildings counts. Tapping a row highlights that zone's blocks.
+
+## Third pass, 2026-12-13 (built)
+
+- **Dimensions on an inspected building**, like the zoning diagram. Inspect turns the view to a three-quarter look from the building's street, front on the left. Lines with end ticks show the street wall (street width × multiple = max, then built), the height (cap, then built), what points and corners add (dashed, up to the limit), the setback slope (dashed red), the rear yard and the floors that fill it, and the street width. Every number comes from the building's rules. Cap, slope and corner height are labelled placeholder.
+- **Inspect turns off** from its pressed button or Escape. With no tool on, taps select nothing and the view still moves. Escape closes Ring rules first when it is open. Hovering the pressed button still opens the Inspect menu.
+- **Arrow keys** move the board the way they point. Up and down were reversed against left and right.
+- **The Block tool** rebuilds a block in another ring without asking. The Building tool still asks, because it offers a variance for one building.
+- **Ring rules inputs** are laid out like the attribute table: one row per ring, one column per rule, in the table's order. Narrow and wide sit in pairs under one heading. Whole-board values sit under the table, and the result rows are per ring too.

@@ -4,6 +4,7 @@ import { fitView, useCam, zoomBy } from '../scene/cameras.js';
 import { cfgCtl } from '../scene/controls.js';
 import { ocam, pcam } from '../scene/renderer.js';
 import { save } from '../state/save.js';
+import { toolTo } from './flyout.js';
 import { syncUI } from './sync.js';
 import { $ } from '../util.js';
 
@@ -36,14 +37,14 @@ export function init3() {
       const v = b.dataset.rt,
         on = b.getAttribute('aria-pressed') === 'true';
       if (v === 'inspect') {
-        // Inspect is the default tool. Its button opens the Inspect menu, which folds
-        // like the other menus: pointer on the board, the close button, or Escape.
+        // Inspect is the default tool. Its button turns it on and opens its menu, which folds
+        // like the other menus when the pointer moves to the board. Pressed again, or Escape,
+        // turns it off so taps select nothing.
         if (on) {
-          app.popFold = false;
-          syncUI();
+          toolTo('view');
           return;
         }
-        $('addDone').click();
+        toolTo('inspect');
         app.popFold = false;
         syncUI();
         return;

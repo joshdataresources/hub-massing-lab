@@ -164,6 +164,7 @@ export function syncUI(skip) {
     .join('');
   $('hint').textContent = {
     inspect: 'Tap a building, row or block. Drag the Station and Hub center pins to move them.',
+    view: 'Drag to move the view. Pick Inspect or another tool to work on the board.',
     zone: 'Pick a zone, then tap a block to convert it. Drag to move the view.',
     street: 'Tap a street to switch it between narrow and wide.',
     station: 'Drag the Station pin, or press and drag anywhere on the board. Right-drag or two fingers to orbit.',

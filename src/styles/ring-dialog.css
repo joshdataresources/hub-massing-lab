@@ -134,14 +134,98 @@
   border-top: 1.5px dashed var(--mute);
   height: 0;
 }
-.rt2 tr.grp td {
-  font:
-    600 11px/16px Inter,
-    sans-serif;
-  color: var(--ink);
-  padding-top: 12px;
-  text-align: left;
+/* Ring rules inputs: one row per ring, one column per rule, like the attribute table under them */
+.rt.rt2 {
+  width: auto;
 }
+.rt.rt2 th,
+.rt.rt2 td {
+  padding: 4px 4px;
+}
+.rt.rt2 th {
+  vertical-align: bottom;
+}
+.rt.rt2 th.grp {
+  text-align: center;
+  border-bottom: 1px solid var(--hair);
+  padding-bottom: 3px;
+}
+.rt.rt2 tr.nw th {
+  font-weight: 500;
+  color: var(--mute);
+}
+/* space between rules: before each single column and each narrow and wide pair, tight inside a pair */
+.rt.rt2 th:not(:first-child),
+.rt.rt2 td:not(:first-child),
+.rt.rt2 tr.nw th.n {
+  padding-left: 10px;
+}
+.rt.rt2 td.n + td,
+.rt.rt2 th.n + th {
+  padding-left: 4px;
+}
+.rt.rt2 td:first-child {
+  white-space: nowrap;
+  color: var(--ink);
+  font-weight: 600;
+  padding-right: 8px;
+}
+.rt.rt2 td:first-child .sw {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.rt.rt2 .wk {
+  font-weight: 500;
+  color: var(--mute);
+  margin-left: 6px;
+}
+.rt.rt2 input {
+  width: 58px;
+  padding: 0 6px;
+}
+.rt.rt2 tbody tr + tr td {
+  border-top: 1px solid var(--hair);
+}
+.rt.rt3 td {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.rglob {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.rglob label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font:
+    500 12px/16px Inter,
+    sans-serif;
+  color: var(--mute);
+}
+.rglob input {
+  font:
+    600 13px Inter,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  width: 64px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  background: var(--input);
+  color: var(--ink);
+  text-align: right;
+}
+.rglob input:focus {
+  border-color: #3b82f6;
+}
+.rglob select,
 .rt2 select {
   font:
     500 12px Inter,
@@ -153,9 +237,6 @@
   color: var(--ink);
   padding: 0 22px 0 8px;
   max-width: 100%;
-}
-.rt2 td.wide {
-  text-align: left;
 }
 .attt {
   font:
@@ -221,7 +302,7 @@
     max-height: none;
     z-index: 60;
   }
-  .rt2 input {
+  .rt.rt2 input {
     width: 54px;
   }
 }

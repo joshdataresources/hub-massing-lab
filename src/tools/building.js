@@ -11,6 +11,14 @@ import { card } from '../ui/building-card.js';
 import { syncUI } from '../ui/sync.js';
 import { $, clamp } from '../util.js';
 
+/** Buildings on block bk that were set to their own ring go back to following the block. */
+export function clearRingOverrides(bk) {
+  for (let f = 0; f < 4; f++) {
+    const fk = `${bk.i},${bk.k},${f}`;
+    for (const key in app.S.bo) if (key.startsWith(fk + ':') && app.S.bo[key].ring) delete app.S.bo[key].ring;
+  }
+}
+
 export const lotSel = (lt) => {
   const t = RLOTS[app.S.zones[lt.k * app.G.nbx + lt.i]] || 1,
     lot = Math.max(lt.gStart, Math.min(lt.lot, lt.gStart + lt.gSize - t));
@@ -139,7 +147,11 @@ export function customTap(bld, g) {
   {
     const j = bk.k * app.G.nbx + bk.i,
       old = app.S.zones[j];
+    // The Block tool rebuilds the whole block anyway, so it switches rings without asking.
+    // Buildings set to their own ring on this block follow the new one.
+    if (app.blockMode && !app.bypassWarn && app.S.addRing !== 'auto' && old !== app.S.addRing) clearRingOverrides(bk);
     if (
+      !app.blockMode &&
       !app.bypassWarn &&
       app.S.addRing !== 'auto' &&
       old[0] === 'r' &&

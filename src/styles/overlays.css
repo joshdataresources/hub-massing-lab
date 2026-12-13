@@ -61,6 +61,31 @@
     0 0 3px var(--bg),
     0 0 6px var(--bg);
 }
+/* dimension labels beside a line: al sits to its left, ar to its right */
+.lbl.al {
+  transform: translate(calc(-100% - 8px), -50%);
+  text-align: right;
+}
+.lbl.ar {
+  transform: translate(8px, -50%);
+  text-align: left;
+}
+.lbl b {
+  font-weight: 700;
+  font-family: Inter, sans-serif;
+  font-size: 12px;
+}
+.lbl i {
+  font-style: normal;
+  font-weight: 500;
+  opacity: 0.75;
+}
+.lbl.env {
+  color: #dc2626;
+}
+.lbl.pts {
+  color: #e11d48;
+}
 .hchip {
   background: rgba(255, 255, 255, 0.85) !important;
   color: #0f172a !important;

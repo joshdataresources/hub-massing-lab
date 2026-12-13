@@ -56,7 +56,7 @@ export function castAt(e, y) {
 }
 
 export function pick(e) {
-  if (app.S.tool === 'zone') return;
+  if (app.S.tool === 'zone' || app.S.tool === 'view') return;
   const { bld, g } = cast(e);
   if (app.S.tool === 'custom') {
     customTap(bld, g);

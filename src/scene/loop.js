@@ -8,6 +8,7 @@ import { pinsEl, renderPins } from '../tools/station.js';
 import { $, clamp } from '../util.js';
 
 export const pv = new THREE.Vector3();
+const pc = new THREE.Vector3();
 
 export function init() {
   (function loop() {
@@ -102,9 +103,10 @@ export function init() {
         e.style.top = ((1 - pv.y) / 2) * app.VH + 'px';
       }
       for (let j = 0; j < app.labels.length; j++) {
-        const e = app.labelEls[j];
+        const e = app.labelEls[j],
+          L = app.labels[j];
         if (!e) continue;
-        pv.copy(app.labels[j].p).project(app.cam);
+        pv.copy(L.p).project(app.cam);
         if (pv.z > 1 || pv.z < -1) {
           e.hidden = true;
           continue;
@@ -112,6 +114,13 @@ export function init() {
         e.hidden = false;
         e.style.left = ((pv.x + 1) / 2) * app.VW + 'px';
         e.style.top = ((1 - pv.y) / 2) * app.VH + 'px';
+        if (L.c) {
+          // beside a dimension line, on the side away from the building
+          const x = pv.x,
+            left = x < pc.copy(L.c).project(app.cam).x;
+          e.classList.toggle('al', left);
+          e.classList.toggle('ar', !left);
+        }
       }
     } catch (e) {
       if (!window.__le) {

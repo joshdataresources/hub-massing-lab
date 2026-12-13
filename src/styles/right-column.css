@@ -194,25 +194,6 @@
   }
 }
 
-/* Ring rules: two columns per ring, narrow and wide */
-.rt2 th.ring {
-  text-align: right;
-  padding-bottom: 0;
-}
-.rt2 th.ring .sw {
-  display: inline-block;
-  vertical-align: -1px;
-  margin-right: 6px;
-}
-.rt2 tr.nw th {
-  text-align: right;
-  font-weight: 500;
-  color: var(--mute);
-}
-.rt2 td.pair {
-  text-align: right;
-}
-
 /* Attribute table docked on the map */
 .attrdock {
   position: absolute;
@@ -263,14 +244,4 @@
     right: 8px;
     bottom: 8px;
   }
-}
-/* keep each ring's narrow and wide inputs together: input columns fit their content */
-.rt2 th:not(:first-child),
-.rt2 td:not(:first-child) {
-  width: 1%;
-  padding-left: 6px;
-  padding-right: 6px;
-}
-.rt2 th.ring {
-  padding-left: 14px;
 }

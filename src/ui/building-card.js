@@ -95,7 +95,7 @@ export function sectionHTML(W, Lt, Rt) {
 export function card() {
   const toMini = !!app.sel && (app.S.tool === 'inspect' || app.S.tool === 'custom');
   $('mini').hidden = !toMini;
-  $('card').hidden = toMini || app.S.tool === 'inspect' || app.S.tool === 'custom';
+  $('card').hidden = toMini || ['inspect', 'custom', 'view'].includes(app.S.tool);
   const el = toMini ? $('mbody') : $('card');
   if (app.sel && app.sel.kind === 'station') {
     const q = app.S.stations[app.sel.idx];

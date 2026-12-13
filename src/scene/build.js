@@ -357,16 +357,46 @@ export function focusSel() {
       a[4] = Math.min(a[4], w[4]);
       a[5] = Math.max(a[5], w[5]);
     }
-  const c = new THREE.Vector3((a[0] + a[1]) / 2, a[3] / 3, (a[4] + a[5]) / 2),
+  // Inspect on one new building: a three-quarter view from its street, with room for the dimensions
+  const one = app.S.tool === 'inspect' && app.sel.kind === 'b' && L[0].face && L[0].swA != null,
+    top = one ? Math.max(a[3], L[0].lim + 40) : a[3];
+  const c = new THREE.Vector3((a[0] + a[1]) / 2, one ? top / 2.4 : a[3] / 3, (a[4] + a[5]) / 2),
     d = c.clone().sub(app.ctl.target);
   app.ctl.target.add(d);
   app.cam.position.add(d);
+  if (one) faceView(L[0].face);
   if (app.cam === ocam) {
-    const ext = Math.max(a[1] - a[0], a[5] - a[4], a[3]) * 1.4;
+    const ext = one ? top * 0.82 : Math.max(a[1] - a[0], a[5] - a[4], a[3]) * 1.4;
     app.cam.zoom = clamp((ocam.top - ocam.bottom) / ext / 1.6, 1, 40);
     app.cam.updateProjectionMatrix();
   }
   app.ctl.update();
+  // the dimensions pick their sides from the new view
+  if (one) highlight();
+}
+
+/**
+ * Turns the view to look at a frontage from its street, 40 degrees round to one end, like a zoning
+ * diagram: the front on the left, the side it turns toward on the right. Keeps the height and the
+ * distance of the view. A view from straight above stays as it is.
+ */
+function faceView(F) {
+  const o = F.pt(0, 0),
+    e = F.pt(1, 0),
+    q = F.pt(0, 1),
+    t = new THREE.Vector3(e[0] - o[0], 0, e[1] - o[1]).normalize(),
+    n = new THREE.Vector3(q[0] - o[0], 0, q[1] - o[1]).normalize(),
+    off = app.cam.position.clone().sub(app.ctl.target),
+    hor = Math.hypot(off.x, off.z);
+  if (hor < 1) return;
+  // turn toward the end of the frontage that sits on the right of a view from the street
+  const s = -n.z * t.x + n.x * t.z >= 0 ? 1 : -1,
+    ang = (40 * Math.PI) / 180,
+    dir = n
+      .clone()
+      .multiplyScalar(-Math.cos(ang))
+      .addScaledVector(t, s * Math.sin(ang));
+  app.cam.position.set(app.ctl.target.x + dir.x * hor, app.ctl.target.y + off.y, app.ctl.target.z + dir.z * hor);
 }
 
 export const rebuild = () => {

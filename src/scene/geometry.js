@@ -88,8 +88,10 @@ export const boxEdges = (E, w) => {
   );
 };
 
-export function fat(arr, color, px) {
-  if (!THREE.LineSegments2 || !THREE.LineMaterial) return lineSeg(arr, color, 1, true);
+/** Screen-width lines drawn on top. dash: [dash, gap] in ft for a dashed line. */
+export function fat(arr, color, px, dash) {
+  if (!THREE.LineSegments2 || !THREE.LineMaterial)
+    return dash ? dashSeg(arr, color, dash) : lineSeg(arr, color, 1, true);
   const g = new THREE.LineSegmentsGeometry();
   g.setPositions(arr);
   const m = new THREE.LineMaterial({
@@ -98,8 +100,30 @@ export function fat(arr, color, px) {
     depthTest: false,
     transparent: true,
   });
+  if (dash) {
+    // three r128 turns dashes on through the shader define
+    m.defines.USE_DASH = '';
+    m.dashed = true;
+    m.dashScale = 1;
+    m.dashSize = dash[0];
+    m.gapSize = dash[1];
+  }
   m.resolution.set(app.VW, app.VH);
   const o = new THREE.LineSegments2(g, m);
+  if (dash) o.computeLineDistances();
   o.renderOrder = 7;
   return o;
+}
+
+/** Thin dashed line segments drawn on top. dash: [dash, gap] in ft. */
+export function dashSeg(arr, color, dash) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+  const l = new THREE.LineSegments(
+    g,
+    new THREE.LineDashedMaterial({ color, dashSize: dash[0], gapSize: dash[1], depthTest: false }),
+  );
+  l.computeLineDistances();
+  l.renderOrder = 6;
+  return l;
 }
