@@ -20,9 +20,15 @@ export const DEF = {
   lotD: 100,
   street: 60,
   avenue: 80,
+  // Water on each side of the board. West is the waterfront the board starts with.
+  waterN: false,
+  waterS: false,
+  waterE: false,
+  waterW: true,
+  // Older saves: water was one switch for the west side (water), then a choice of 'none', 'west'
+  // or 'all' (waterSides). migrate.js turns either into the four sides above, once.
   water: true,
-  // 'none', 'west' or 'all'. water stays in step with it: true unless 'none'.
-  waterSides: 'west',
+  waterSides: 'sides',
   walk: 3,
   swMode: 'mult',
   mN: [2, 1.5, 1],

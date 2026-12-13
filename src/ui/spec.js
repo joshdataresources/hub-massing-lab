@@ -1,5 +1,6 @@
 // Every control in the settings tabs and in Display. Headings set the tab (board, streets, massing, uses, display).
-// t tags the source: rule (your rule), ph (placeholder), nyc (NYC typical), data (your data).
+// t tags the source: rule (your rule), ph (not sourced yet), nyc (NYC typical), data (your data).
+// ph is kept here as a record only. The app does not show it.
 export const SPEC = [
   {
     h: 'Site and grid',
@@ -33,16 +34,10 @@ export const SPEC = [
     st: 1,
     u: '× 3 blocks',
   },
-  {
-    k: 'waterSides',
-    l: 'Water',
-    type: 'seg',
-    opts: [
-      ['none', 'None'],
-      ['west', 'West side'],
-      ['all', 'All sides'],
-    ],
-  },
+  { k: 'waterN', l: 'Water on the north side', type: 'chk' },
+  { k: 'waterS', l: 'Water on the south side', type: 'chk' },
+  { k: 'waterE', l: 'Water on the east side', type: 'chk' },
+  { k: 'waterW', l: 'Water on the west side', type: 'chk' },
   {
     h: 'Infill',
     tab: 'board',
@@ -68,7 +63,6 @@ export const SPEC = [
     l: 'Sites near the hub center rebuild first',
     type: 'chk',
     t: 'ph',
-    n: 'A test assumption, not data',
   },
   {
     h: 'Walksheds',
@@ -82,7 +76,7 @@ export const SPEC = [
     st: 0.1,
     u: 'mph',
     t: 'ph',
-    n: 'A common planning assumption. Used by Station, Redraw rings',
+    n: 'Turns the 5, 10 and 20 minute rings into distance along the streets. Used by Station and Redraw rings',
   },
   {
     h: 'Lots',
@@ -150,7 +144,7 @@ export const SPEC = [
     st: 1,
     u: 'ft',
     t: 'ph',
-    n: 'Drawn inside each street, on both sides. A test value',
+    n: 'Drawn inside each street, on both sides',
   },
   {
     k: 'hwyW',
@@ -160,7 +154,7 @@ export const SPEC = [
     st: 10,
     u: 'ft',
     t: 'ph',
-    n: 'An elevated highway widens its street to at least this. A test value',
+    n: 'An elevated highway widens its street to at least this',
   },
   {
     k: 'elevRailH',
@@ -170,7 +164,7 @@ export const SPEC = [
     st: 1,
     u: 'ft',
     t: 'ph',
-    n: 'Schematic. A test value',
+    n: 'Schematic',
   },
   {
     k: 'elevHwyH',
@@ -180,7 +174,7 @@ export const SPEC = [
     st: 1,
     u: 'ft',
     t: 'ph',
-    n: 'Schematic. A test value',
+    n: 'Schematic',
   },
   {
     h: 'Street wall and height',
@@ -429,7 +423,7 @@ export const SPEC = [
     when: 'sfo',
   },
   {
-    note: 'Each ground-floor storefront gets a type, picked at random by these weights. Tap a building to set its storefronts by hand. The weights are placeholders, not data.',
+    note: 'Each ground-floor storefront gets a type, picked at random by these weights. Tap a building to set its storefronts by hand.',
   },
   {
     mix: true,

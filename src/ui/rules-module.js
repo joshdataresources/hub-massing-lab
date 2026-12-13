@@ -10,9 +10,9 @@ import { syncUI } from './sync.js';
 import { $, clamp, fmt } from '../util.js';
 
 export function tagH(s) {
-  return s.t || s.n
-    ? `<div class="tag">${s.t ? `<em class="${TAG[s.t][0]}">${TAG[s.t][1]}</em>` : ''}${s.n || ''}</div>`
-    : '';
+  // the source tag, except values not sourced yet, which carry no tag
+  const tg = s.t && s.t !== 'ph' ? TAG[s.t] : null;
+  return tg || s.n ? `<div class="tag">${tg ? `<em class="${tg[0]}">${tg[1]}</em>` : ''}${s.n || ''}</div>` : '';
 }
 
 export function ctrlH(s, i) {
@@ -108,8 +108,7 @@ export function ringRows() {
     )
     .join('');
   $('rtb').innerHTML = RH;
-  $('rtn').innerHTML =
-    `<span class="pill t-rule">your rule</span>multiples, caps, slopes and commercial floors. <span class="pill t-ph">placeholder</span>${app.S.swMode === 'fixed' ? 'fixed street walls, ' : ''}lots per building and holdouts.`;
+  $('rtn').innerHTML = `<span class="pill t-rule">your rule</span>multiples, caps, slopes and commercial floors.`;
 }
 
 export function ringDer() {

@@ -63,12 +63,18 @@ export function layout() {
   if (!Array.isArray(app.S.zones) || app.S.zones.length !== nbx * nbz) {
     app.S.zones = Array(nbx * nbz).fill('r3');
     autoZones(false);
-    if (app.S.water) for (let k = 0; k < nbz; k++) app.S.zones[k * nbx] = 'ind';
+    if (app.S.waterW) for (let k = 0; k < nbz; k++) app.S.zones[k * nbx] = 'ind';
     const pi = app.S.stations[0][0] - 1,
       pk = app.S.stations[0][1];
     if (pi > 0 && pk < nbz) app.S.zones[pk * nbx + pi] = 'park';
   }
 }
+
+/** How far water reaches out from the board's edge, on each side that has it. */
+export const WATER_REACH = 520;
+
+/** Sides of the board with water: north, south, east, west. */
+export const waterSides = (S) => ({ n: !!S.waterN, s: !!S.waterS, e: !!S.waterE, w: !!S.waterW });
 
 export function init() {
   /* ---------- board layout ---------- */

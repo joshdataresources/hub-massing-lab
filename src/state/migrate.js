@@ -11,10 +11,21 @@ export function init() {
   // Every visit starts on Inspect. Other tools keep their mode outside the save, so restoring them left no button pressed.
   app.S.tool = 'inspect';
   if (app.S.open && app.S.open['Lots and streets'] === undefined) app.S.open['Lots and streets'] = true;
+  // Water was one switch for the west side, then None, West side or All sides. Now each side has its own.
+  {
+    const ws = ['none', 'west', 'all'].includes(app.S.waterSides)
+      ? app.S.waterSides
+      : app.S.water === false
+        ? 'none'
+        : null;
+    if (ws) {
+      app.S.waterW = ws === 'west' || ws === 'all';
+      app.S.waterN = app.S.waterS = app.S.waterE = ws === 'all';
+    }
+    app.S.water = true;
+    app.S.waterSides = 'sides';
+  }
   // Inspect always isolates and measures now. Older saves may have them off.
-  // Water was one switch for the west side. A save with it off has no water.
-  if (app.S.water === false && app.S.waterSides === 'west') app.S.waterSides = 'none';
-  app.S.water = app.S.waterSides !== 'none';
   app.S.isolate = true;
   app.S.measure = true;
   app.S.rearFromR = [0, 1, 2].map((r) => fullLotFloors((app.S.rearFromR || [])[r], (app.S.comFl || [])[r]));

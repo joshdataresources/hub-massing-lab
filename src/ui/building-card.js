@@ -181,7 +181,7 @@ export function card() {
     return;
   }
   if (app.S.tool === 'street' && app.streetMode) {
-    el.innerHTML = `<h3>${app.streetMode === 'rail' ? 'Elevated rail' : 'Elevated highway'}</h3><p class="where">Tap an avenue or street to add or remove it. The structure is schematic, and its heights are test values under Lots and streets. Zoning next to it does not change yet.</p>`;
+    el.innerHTML = `<h3>${app.streetMode === 'rail' ? 'Elevated rail' : 'Elevated highway'}</h3><p class="where">Tap an avenue or street to add or remove it. The structure is schematic. Its heights are under Lots and streets. Zoning next to it does not change yet.</p>`;
     return;
   }
   if (app.S.tool === 'street') {
@@ -248,7 +248,7 @@ export function card() {
     return;
   }
   if (b.type === 'ind') {
-    el.innerHTML = `<h3>Industrial building</h3><p class="where">${blockName(b.i, b.k)}. Context massing only, ${b.H} ft. These heights are a placeholder, not data.</p>`;
+    el.innerHTML = `<h3>Industrial building</h3><p class="where">${blockName(b.i, b.k)}. Context massing only, ${b.H} ft.</p>`;
     return;
   }
   const z = ZN[b.zone];

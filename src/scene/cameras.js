@@ -1,6 +1,7 @@
 import THREE from '../three-global.js';
 import { app } from '../app.js';
 import { cfgCtl } from './controls.js';
+import { waterSides, WATER_REACH } from '../layout/grid.js';
 import { ocam, pcam, renderer, stage } from './renderer.js';
 import { tbtn } from '../ui/icons.js';
 import { $, clamp } from '../util.js';
@@ -83,8 +84,10 @@ export function size() {
   renderer.setSize(w, h, false);
   pcam.aspect = a;
   pcam.updateProjectionMatrix();
-  // the board, and the water around it when it is on every side (WATER_REACH in build.js)
-  const span = 0.707 * (app.G.W + app.G.Z + (app.S.waterSides === 'all' ? 4 * 520 : 0));
+  // the board, and the water on each side that has it. West water has always fit in the frame's margin,
+  // so only the other sides widen it, and the board with west water frames as it always has.
+  const ws = waterSides(app.S),
+    span = 0.707 * (app.G.W + app.G.Z + (ws.n + ws.s + ws.e) * WATER_REACH);
   let f = Math.max(span / (2 * a), span * 0.27 + 260) * 1.06;
   const free = w - 88 - 384,
     px = w > 760 ? (384 - 88) / 2 : 0;
