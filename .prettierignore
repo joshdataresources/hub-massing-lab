@@ -1,0 +1,4 @@
+reference/
+dist/
+tests/e2e/__screenshots__/
+index.html
