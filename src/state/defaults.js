@@ -28,6 +28,7 @@ export const DEF = {
   swFN: [120, 90, 60],
   swFW: [200, 160, 100],
   pts: 6,
+  ptsSetback: 'ignore',
   cornerUp: 20,
   addType: 'mixed',
   elev: {},

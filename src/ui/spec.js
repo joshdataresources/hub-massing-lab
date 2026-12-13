@@ -216,6 +216,17 @@ export const SPEC = [
     n: '10 ft each, so 6 points add 60 ft above the cap',
   },
   {
+    k: 'ptsSetback',
+    l: 'Setback with points',
+    type: 'seg',
+    opts: [
+      ['single', 'Single'],
+      ['layered', 'Layered'],
+      ['ignore', 'Ignore'],
+    ],
+    n: 'Single: the whole mass above the street wall sets back until its top meets the slope. Layered: the mass keeps its setback and the floors above the cap step back again. Ignore: floors above the cap rise straight up',
+  },
+  {
     k: 'cornerUp',
     l: 'Extra height on corners',
     min: 0,

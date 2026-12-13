@@ -37,7 +37,8 @@ test('place a building with the Building tool', async ({ page }) => {
   expect(b.type).toBe('mixed');
   expect(b.n).toBe(3); // Ring 1 smallest lot 6,000 sq ft on 20 by 100 ft lots
   expect(await hub(page, (s) => __hub.S.bo[s.fk + ':' + s.start], sel)).toEqual({ type: 'mixed' });
-  await expect(page.locator('#mtitle')).toHaveText('Mixed use');
+  // the original titles the panel with the type, the new layout with what is selected
+  await expect(page.locator('#mtitle')).toHaveText(TARGET === 'original' ? 'Mixed use' : 'Building');
   await parkPointer(page);
   await settle(page);
   if (TARGET === 'dist') await expect(page).toHaveScreenshot('building-placed.png');
@@ -70,7 +71,23 @@ test('drag a selected building along its face without moving the camera', async 
 test('zoom to building', async ({ page }) => {
   await open(page);
   const sel = await placeBuilding(page);
-  await page.click('#mzoom');
+  // The original zooms from the panel's button. The new layout has no button: Inspect zooms on a tap.
+  const zoom = async () => {
+    if (TARGET === 'original') return page.click('#mzoom');
+    const p = await hub(
+      page,
+      (s) => {
+        const b = __hub.B.find((b) => b.fk === s.fk && b.start === s.start);
+        const w = b.wb.reduce((a, w) => (w[3] > a[3] ? w : a));
+        return __hub.screen((w[0] + w[1]) / 2, w[3], (w[4] + w[5]) / 2);
+      },
+      sel,
+    );
+    await page.click('[data-rt="inspect"]');
+    await settle(page);
+    await page.mouse.click(p.x, p.y);
+  };
+  await zoom();
   await settle(page);
   const cam = await hub(page, () => __hub.cam());
   const wb = await hub(page, (s) => __hub.B.find((b) => b.fk === s.fk && b.start === s.start).wb, sel);
@@ -78,11 +95,13 @@ test('zoom to building', async ({ page }) => {
   const cz = (Math.min(...wb.map((w) => w[4])) + Math.max(...wb.map((w) => w[5]))) / 2;
   expect(Math.abs(cam.target[0] - cx)).toBeLessThan(1);
   expect(Math.abs(cam.target[2] - cz)).toBeLessThan(1);
-  expect(cam.zoom).toBeGreaterThan(5);
-  await page.click('#mzoom');
-  await settle(page);
-  const again = await hub(page, () => __hub.cam());
-  again.target.forEach((v, j) => expect(Math.abs(v - cam.target[j])).toBeLessThan(0.01));
+  expect(cam.zoom).toBeGreaterThan(TARGET === 'original' ? 5 : 3);
+  if (TARGET === 'original') {
+    await page.click('#mzoom');
+    await settle(page);
+    const again = await hub(page, () => __hub.cam());
+    again.target.forEach((v, j) => expect(Math.abs(v - cam.target[j])).toBeLessThan(0.01));
+  } else await expect(page.locator('#mzoom')).toHaveCount(0);
   await parkPointer(page);
   await settle(page);
   if (TARGET === 'dist') await expect(page).toHaveScreenshot('zoom-to-building.png');

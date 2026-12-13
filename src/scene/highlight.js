@@ -145,6 +145,13 @@ function measureNew(b, P, push, lab) {
     app.selG.add(sl);
     lab.push({ p: P(eL, vT, yT + 12), c, cls: 'env', t: `Setback slope ${num(b.slope)}:1${PH}` });
     lab.push({ p: P((b.u0 + b.u1) / 2, b.d / 2, b.swBuilt + 10), t: `setback ${fmt(b.d)} ft` });
+    // Layered: the floors above the cap step back again
+    const up = b.boxes.find((q) => q.kind === 'pts' && q.v0 > b.d + 0.5);
+    if (up)
+      lab.push({
+        p: P((b.u0 + b.u1) / 2, (b.d + b.d2) / 2, up.y0 + 10),
+        t: `points setback ${fmt(b.d2)} ft`,
+      });
   }
   // rear yard, and the floors that fill it
   if (b.rear > 0.5) {
@@ -207,7 +214,16 @@ export function highlight() {
         gH = sumH(b.fl.slice(0, nf)) || app.S.comH,
         stp = Math.min(app.S.stepMinR[b.r] || 0, vr - 1),
         hs = Math.min(b.cap, b.swA + b.slope * stp),
-        dc = Math.min(Math.max(stp, (b.cap - b.swA) / b.slope), vr - 1);
+        dc = Math.min(Math.max(stp, (b.cap - b.swA) / b.slope), vr - 1),
+        // where floors above the cap may go, by the points setback (see rules/massing.js)
+        base = app.S.slopeFrom === 'built' ? b.swBuilt : b.swA,
+        vTop = Math.min(Math.max(stp, (b.lim - base) / b.slope), vr - 1),
+        pl0 =
+          app.S.ptsSetback === 'single'
+            ? vTop
+            : app.S.ptsSetback === 'layered'
+              ? Math.min(Math.max(vTop, dc + stp), vr - 1)
+              : dc;
       const prof = (pts) => {
         const L = [];
         for (const u of [b.u0, b.u1])
@@ -243,8 +259,8 @@ export function highlight() {
         app.selG.add(
           fat(
             prof([
-              [dc, b.cap],
-              [dc, b.lim],
+              [pl0, b.cap],
+              [pl0, b.lim],
               [vr, b.lim],
               [vr, b.cap],
             ]),

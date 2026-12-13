@@ -142,8 +142,13 @@ test('Ring rules: one row per ring and one column per rule, like the attribute t
         .evaluateAll((es) => es.map((e) => e.dataset.d + e.dataset.r)),
     ).toEqual(order.map((k) => k + r));
   // whole-board values sit under the table
-  await expect(page.locator('#rglob [data-d]')).toHaveCount(3);
-  await expect(page.locator('#rglob label')).toHaveText([/^Points available/, /^Slope starts at/, /^Corner buildings/]);
+  await expect(page.locator('#rglob [data-d]')).toHaveCount(4);
+  await expect(page.locator('#rglob label')).toHaveText([
+    /^Points available/,
+    /^Setback with points/,
+    /^Slope starts at/,
+    /^Corner buildings/,
+  ]);
   // the result rows are rings too
   await expect(page.locator('#rtd2 tr')).toHaveCount(3);
   // floors that fill the whole lot: whole floors from 1 to the ring's commercial floors
@@ -154,7 +159,10 @@ test('Ring rules: one row per ring and one column per rule, like the attribute t
   expect(await hub(page, () => __hub.app.D.rearFromR[0])).toBe(2);
   await full.fill('7');
   expect(await hub(page, () => __hub.app.D.rearFromR[0])).toBe(3);
-  await expect(page.locator('#rattr tr').first().locator('td').nth(9)).toHaveText('Floors 1 to 3');
+  // the attribute table is on the map only. Lots needed moved into the result rows.
+  await expect(page.locator('#ringDlg .rt.at')).toHaveCount(0);
+  await expect(page.locator('#rth3 th').nth(1)).toHaveText('Lotsneeded');
+  await expect(page.locator('#rtd2 tr').first().locator('td').nth(1)).toHaveText('3');
   // filling more floors to the back of the lot adds floor area in Ring 1
   const gfa = () => hub(page, () => __hub.B.filter((b) => b.zone === 'r1').reduce((a, b) => a + (b.gfa || 0), 0));
   const before = await gfa();
@@ -334,4 +342,143 @@ test('inspecting a building turns to its street and draws its dimensions from it
   await parkPointer(page);
   await settle(page);
   await expect(page).toHaveScreenshot('inspect-dimensions.png');
+});
+
+test('points setback: Single, Layered and Ignore place the floors above the cap', async ({ page }) => {
+  await open(page);
+  await page.click('[data-tab="massing"]');
+  await expect(page.locator('#ctrls [aria-label="Setback with points"] button')).toHaveText([
+    'Single',
+    'Layered',
+    'Ignore',
+  ]);
+  await expect(page.locator('#ctrls [aria-label="Setback with points"] [data-v="ignore"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // the same building in each mode: one that uses points and rises above the cap
+  const pick = () =>
+    hub(page, () => {
+      const b = __hub.B.find((b) => b.fk && b.ptsUsed && b.H > b.cap && !b.endA && !b.endB && b.zone === 'r2');
+      return { fk: b.fk, start: b.start };
+    });
+  const id = await pick();
+  const read = () =>
+    hub(
+      page,
+      (s) => {
+        const b = __hub.B.find((b) => b.fk === s.fk && b.start === s.start);
+        return {
+          d: b.d,
+          d2: b.d2,
+          above: [...new Set(b.boxes.filter((q) => q.kind === 'pts').map((q) => q.v0))],
+          below: [
+            ...new Set(b.boxes.filter((q) => q.kind !== 'pts' && q.v0 > 0 && q.kind !== 'tower').map((q) => q.v0)),
+          ],
+        };
+      },
+      id,
+    );
+  const ig = await read();
+  expect(ig.above).toEqual([ig.d]);
+  await page.click('#ctrls [aria-label="Setback with points"] [data-v="single"]');
+  await settle(page);
+  const si = await read();
+  expect(si.d).toBeGreaterThan(ig.d);
+  expect(si.above).toEqual([si.d]);
+  expect(si.below).toEqual([si.d]);
+  await page.click('#ctrls [aria-label="Setback with points"] [data-v="layered"]');
+  await settle(page);
+  const la = await read();
+  expect(la.d).toBe(ig.d);
+  expect(la.below).toEqual([ig.d]);
+  expect(la.above).toEqual([la.d2]);
+  expect(la.d2).toBeGreaterThan(la.d);
+  // Ring rules offers the same choice and starts from the board's
+  await page.click('#ringBtn');
+  await expect(page.locator('#rg-ptsSetback')).toHaveValue('layered');
+  await page.selectOption('#rg-ptsSetback', 'single');
+  await expect(page.locator('#rdOK')).toBeEnabled();
+  await page.click('#rdOK');
+  await settle(page);
+  expect(await hub(page, () => __hub.S.ptsSetback)).toBe('single');
+  // the inspected building shows its second step
+  await page.click('[data-tab="massing"]').catch(() => {});
+  await page.click('#ctrls [aria-label="Setback with points"] [data-v="layered"]');
+  await settle(page);
+  const p = await hub(
+    page,
+    (s) => {
+      const b = __hub.B.find((b) => b.fk === s.fk && b.start === s.start);
+      const w = b.wb.reduce((a, w) => (w[3] > a[3] ? w : a));
+      return __hub.screen((w[0] + w[1]) / 2, w[3], (w[4] + w[5]) / 2);
+    },
+    id,
+  );
+  await page.mouse.click(p.x, p.y);
+  await settle(page);
+  await expect(page.locator('#labels .lbl', { hasText: 'points setback' })).toHaveCount(1);
+  await expect(page.locator('#mbody')).toContainText('ft above the cap');
+  await parkPointer(page);
+  await settle(page);
+  await expect(page).toHaveScreenshot('points-layered.png');
+});
+
+test('selected building panel: back arrow and the title Building, no zoom button', async ({ page }) => {
+  await open(page);
+  await tapRoof(page, 4, 4);
+  await expect(page.locator('#mtitle')).toHaveText('Building');
+  await expect(page.locator('#mzoom')).toHaveCount(0);
+  await expect(page.locator('#mclose')).toHaveAttribute('aria-label', 'Back to rules');
+  // the back arrow sits left of the title
+  const a = await page.locator('#mclose').boundingBox(),
+    t = await page.locator('#mtitle').boundingBox();
+  expect(a.x).toBeLessThan(t.x);
+  await page.click('#mclose');
+  await expect(page.locator('#mini')).toBeHidden();
+  await expect(page.locator('#rulesMod')).toBeVisible();
+  // rows and blocks are titled the same way
+  await page.hover('[data-rt="inspect"]');
+  await page.click('#scope [data-s="row"]');
+  await parkPointer(page);
+  await tapRoof(page, 4, 4);
+  await expect(page.locator('#mtitle')).toHaveText('Row');
+});
+
+test('every commercial floor has a use picker per bay, shown on the board', async ({ page }) => {
+  await open(page);
+  // a Ring 1 mixed-use building: 3 commercial floors
+  const id = await hub(page, () => {
+    const b = __hub.B.find((b) => b.fk && b.zone === 'r1' && b.type === 'mixed' && b.nCom === 3 && b.bays === 3);
+    return { fk: b.fk, start: b.start, i: b.i, k: b.k };
+  });
+  const p = await hub(
+    page,
+    (s) => {
+      const b = __hub.B.find((b) => b.fk === s.fk && b.start === s.start);
+      const w = b.wb.reduce((a, w) => (w[3] > a[3] ? w : a));
+      return __hub.screen((w[0] + w[1]) / 2, w[3], (w[4] + w[5]) / 2);
+    },
+    id,
+  );
+  await page.mouse.click(p.x, p.y);
+  await settle(page);
+  // 3 floors by 3 bays: 9 pickers, top floor first
+  await expect(page.locator('#mbody .sfgrid select')).toHaveCount(9);
+  await expect(page.locator('#mbody .sffloor .sfl')).toHaveText(['Floor 3', 'Floor 2', 'Ground floor']);
+  await expect(page.locator('#mbody select[data-j="2"][data-q="0"]')).toHaveValue('');
+  // pick a use for floor 3, bay 1: it is saved and drawn
+  await page.selectOption('#mbody select[data-j="2"][data-q="0"]', 'health');
+  await settle(page);
+  expect(await hub(page, (s) => __hub.S.sf[`${s.fk}:${s.start}:2:0`], id)).toBe('health');
+  expect(await hub(page, (s) => __hub.B.find((b) => b.fk === s.fk && b.start === s.start).sfUp[2], id)).toEqual([
+    'health',
+    null,
+    null,
+  ]);
+  await expect(page.locator('#mbody select[data-j="2"][data-q="0"]')).toHaveValue('health');
+  // back to upper commercial removes the choice
+  await page.selectOption('#mbody select[data-j="2"][data-q="0"]', '');
+  await settle(page);
+  expect(await hub(page, (s) => __hub.S.sf[`${s.fk}:${s.start}:2:0`], id)).toBeUndefined();
 });

@@ -62,3 +62,10 @@ Rename it "Storefront types". It is the table of placeholder weights that picks 
 - **Arrow keys** move the board the way they point. Up and down were reversed against left and right.
 - **The Block tool** rebuilds a block in another ring without asking. The Building tool still asks, because it offers a variance for one building.
 - **Ring rules inputs** are laid out like the attribute table: one row per ring, one column per rule, in the table's order. Narrow and wide sit in pairs under one heading. Whole-board values sit under the table, and the result rows are per ring too.
+
+## Fourth pass, 2026-12-13 (built)
+
+- **Setback with points: Single, Layered, Ignore.** A switch in the Massing tab, and in Ring rules under Whole board. It decides where floors above the cap go (points, and the corner extra height when it is on). Single: the whole mass above the street wall sets back until its top meets the slope. Layered: the mass keeps its setback and the floors above the cap step back again until their top meets the slope, at least the smallest setback further. Ignore: they rise straight up, as before. Ignore is the default, so the board is unchanged until a mode is picked. The building, its dimensions, its card and the Ring rules drawings all follow the mode.
+- **A use for every commercial floor.** The building panel has a picker for each bay of each commercial floor, top floor first: a Ring 1 building with 3 commercial floors and 3 bays has 9. Floors above the ground start as upper commercial. Storefront colors shows the picks on the board, also on commercial floors set back above the street wall.
+- **Selected item panel.** A back arrow, then what is selected: Building, Row or Block. Zoom to building and Back to rules are gone. Inspect zooms on every tap.
+- **Ring rules** drops its attribute table, which repeated the inputs. Lots needed moved into the result rows. The table stays on the map under the Table button.

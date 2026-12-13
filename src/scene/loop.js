@@ -81,13 +81,6 @@ export function init() {
       {
         const mh = $('mini').hidden;
         if ($('rulesMod').hidden !== !mh) $('rulesMod').hidden = !mh;
-        const zl =
-          app.sel && app.sel.kind === 'blk'
-            ? 'Zoom to block'
-            : app.sel && app.sel.kind === 'row'
-              ? 'Zoom to row'
-              : 'Zoom to building';
-        if ($('mzoom').textContent !== zl) $('mzoom').textContent = zl;
       }
       $('tags').hidden = app.S.tool === 'eye';
       for (let j = 0; j < app.tags.length; j++) {

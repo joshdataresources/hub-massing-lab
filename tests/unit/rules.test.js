@@ -107,6 +107,9 @@ describe('massing', () => {
           theirs = { ...b };
         massing(cfg, mine);
         o.massing(theirs);
+        // d2, the setback above the cap, is new. With the default points setback (Ignore) it is d.
+        expect(mine.d2).toBe(mine.d);
+        delete mine.d2;
         if (name === 'fullDepthCommercial' && b.type === 'office') {
           // The one intended change: an all-commercial building now fills the whole lot for the
           // number of floors set (here the ring's commercial floors), not on every floor.
@@ -165,6 +168,73 @@ test('floors that fill the whole lot: a number from 1 up to the commercial floor
   expect([fullLotFloors('g', 3), fullLotFloors('c', 3), fullLotFloors('c', 0), fullLotFloors(2, 3)]).toEqual([
     1, 3, 1, 2,
   ]);
+});
+
+describe('points setback: Single, Layered, Ignore', () => {
+  // A Ring 1 building on a wide street that uses points, so floors rise above the cap.
+  const b0 = {
+    r: 0,
+    W: 80,
+    wide: true,
+    u0: 0,
+    u1: 80,
+    endA: false,
+    endB: false,
+    pts: true,
+    tower: false,
+    frac: 1,
+    swFrac: 1,
+    type: 'mixed',
+  };
+  const at = (mode, extra = {}) => {
+    const { cfg } = run({}),
+      b = { ...b0, ...extra };
+    massing({ ...cfg, ptsSetback: mode }, b);
+    const above = b.boxes.filter((q) => q.kind === 'pts'),
+      upper = b.boxes.filter((q) => q.v0 > 0 && q.kind !== 'pts');
+    return { cfg, b, above, upper };
+  };
+  test('the building rises above the cap in every mode', () => {
+    for (const m of ['ignore', 'single', 'layered']) {
+      const { b } = at(m);
+      expect(b.H).toBeGreaterThan(b.cap);
+    }
+  });
+  test('Ignore keeps today: floors above the cap share the setback of the floors below', () => {
+    const { b, above, upper } = at('ignore');
+    expect(b.d2).toBe(b.d);
+    for (const q of [...above, ...upper]) expect(q.v0).toBe(b.d);
+    // the top floors break through the slope
+    const base = b.swBuilt;
+    expect(b.H - base).toBeGreaterThan(b.d * b.slope + 0.01);
+  });
+  test('Single: one deeper setback for the whole mass above the street wall, the top meets the slope', () => {
+    const ig = at('ignore').b,
+      { b, above, upper } = at('single');
+    expect(b.d).toBeGreaterThan(ig.d);
+    expect(b.d2).toBe(b.d);
+    for (const q of [...above, ...upper]) expect(q.v0).toBe(b.d);
+    expect(b.H - b.swBuilt).toBeLessThanOrEqual(b.d * b.slope + 0.01);
+  });
+  test('Layered: the mass below the cap keeps its setback, the floors above step back again', () => {
+    const ig = at('ignore').b,
+      { cfg, b, above, upper } = at('layered');
+    expect(b.d).toBe(ig.d);
+    expect(b.d2).toBeGreaterThanOrEqual(b.d + cfg.stepMinR[0]);
+    expect(b.H - b.swBuilt).toBeLessThanOrEqual(b.d2 * b.slope + 0.01);
+    for (const q of upper) expect(q.v0).toBe(b.d);
+    for (const q of above) expect(q.v0).toBe(b.d2);
+    expect(above.length).toBeGreaterThan(0);
+  });
+  test('without points nothing rises above the cap, so every mode builds the same', () => {
+    const r = ['ignore', 'single', 'layered'].map((m) => at(m, { pts: false }).b);
+    expect(r[1].boxes).toEqual(r[0].boxes);
+    expect(r[2].boxes).toEqual(r[0].boxes);
+  });
+  test('corner buildings set the floors above the cap back from the side street too', () => {
+    const { b, above } = at('layered', { endA: true });
+    for (const q of above) expect(q.a0).toBe(b.u0 + b.d2);
+  });
 });
 
 describe('prof (Ring rules sections)', () => {

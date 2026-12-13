@@ -1,5 +1,34 @@
 import { app } from '../app.js';
 
+/**
+ * Where floors above the cap may go, by the points setback. Ignore: straight up from the setback at
+ * the cap. Single: the whole mass above the street wall moves back until its top meets the slope.
+ * Layered: the floors above the cap step back to the slope, at least the smallest setback further.
+ * Reads the Ring rules draft when it is open.
+ */
+function ptsArea(q, lst) {
+  const S = app.D ? { ...app.S, ...app.D } : app.S,
+    vc = q.vAt(q.cap, q.swMax),
+    on = S.pts > 0 && vc < q.vr && lst[1] >= q.cap - 0.01,
+    vTop = q.vAt(q.lim, q.swMax),
+    m = S.ptsSetback,
+    pl0 = m === 'single' ? vTop : m === 'layered' ? Math.min(q.vr, Math.max(vTop, vc + q.stp)) : vc,
+    y0 = m === 'single' ? q.swMax : q.cap;
+  return {
+    vc,
+    pl0,
+    pp:
+      on && pl0 < q.vr - 0.5
+        ? [
+            [pl0, y0],
+            [pl0, q.lim],
+            [q.vr, q.lim],
+            [q.vr, y0],
+          ]
+        : null,
+  };
+}
+
 export function secSvg(q, k, top, iso, Fr, Wmax) {
   const ox = iso ? Fr * 0.5 * k : 0,
     oy = iso ? Fr * 0.3 * k : 0,
@@ -26,16 +55,7 @@ export function secSvg(q, k, top, iso, Fr, Wmax) {
     lst = ev[ev.length - 1];
   if (lst[0] < q.vr) ev.push([q.vr, lst[1]]);
   ev.push([q.vr, q.fullH], [q.Ld, q.fullH], [q.Ld, 0]);
-  const vc = q.vAt(q.cap, q.swMax),
-    ptsOn = app.S.pts > 0 && vc < q.vr && lst[1] >= q.cap - 0.01,
-    pp = ptsOn
-      ? [
-          [vc, q.cap],
-          [vc, q.lim],
-          [q.vr, q.lim],
-          [q.vr, q.cap],
-        ]
-      : null;
+  const { vc, pl0, pp } = ptsArea(q, lst);
   if (iso) {
     o.push(`<polygon points="${pl(ev, 1)}" fill="none" stroke="#ef4444" stroke-opacity=".45" stroke-width="1"/>`);
     ev.forEach(([v, h]) =>
@@ -121,11 +141,19 @@ export function secSvg(q, k, top, iso, Fr, Wmax) {
   );
   if (sA.length) o.push(`<polygon points="${pl(outline(sA))}" fill="none" stroke="var(--mute)" stroke-width="1"/>`);
   o.push(`<polygon points="${pl(ev)}" fill="none" stroke="#ef4444" stroke-width="2" stroke-linejoin="round"/>`);
+  // the points area's outline again, on top of the building: Single reaches down to the street wall
+  if (pp)
+    o.push(`<polygon points="${pl(pp)}" fill="none" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4 3"/>`);
   if (pp)
     for (let h = q.cap + app.S.resH; h < q.lim - 0.01; h += app.S.resH)
       o.push(
-        `<line x1="${X(vc)}" x2="${X(q.vr)}" y1="${Y(h)}" y2="${Y(h)}" stroke="#fb7185" stroke-width=".8" stroke-dasharray="3 3"/>`,
+        `<line x1="${X(pl0)}" x2="${X(q.vr)}" y1="${Y(h)}" y2="${Y(h)}" stroke="#fb7185" stroke-width=".8" stroke-dasharray="3 3"/>`,
       );
+  // Single and Layered: the slope runs on up to the top with points
+  if (pp && pl0 > vc + 0.5)
+    o.push(
+      `<line x1="${X(vc)}" y1="${Y(q.cap)}" x2="${X(q.vAt(q.lim, q.swMax))}" y2="${Y(q.lim)}" stroke="#ef4444" stroke-width="1.2" stroke-dasharray="4 3"/>`,
+    );
   const dl = (x1, y1, x2, y2, c, w) =>
     `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c || 'var(--mute)'}" stroke-width="${w || 1}" stroke-dasharray="3 3"/>`;
   // carve-out: where the wall would rise without the setback
@@ -172,7 +200,7 @@ export function secSvg(q, k, top, iso, Fr, Wmax) {
   o.push(`<text x="${X(-q.W / 2)}" y="${Y(0) + 20}" text-anchor="middle">${q.W} ft street</text>`);
   // right labels
   const rl = [[q.cap, `cap <tspan class="v">${f1(q.cap)}</tspan>`, '']];
-  if (ptsOn) rl.push([q.lim, `<tspan class="v">${f1(q.lim)}</tspan> with points`, 'p']);
+  if (pp) rl.push([q.lim, `<tspan class="v">${f1(q.lim)}</tspan> with points`, 'p']);
   if (q.nc) {
     rl.push([q.comTop, `${q.nc} commercial`, '']);
     o.push(dl(X(0), Y(q.comTop), R0 - 4, Y(q.comTop)));
@@ -237,16 +265,7 @@ export function isoSvg(q, k, top, F, Wmax, Fm) {
     lst = ev[ev.length - 1];
   if (lst[0] < q.vr) ev.push([q.vr, lst[1]]);
   ev.push([q.vr, q.fullH], [q.Ld, q.fullH], [q.Ld, 0]);
-  const vc = q.vAt(q.cap, q.swMax),
-    ptsOn = app.S.pts > 0 && vc < q.vr && lst[1] >= q.cap - 0.01,
-    pp = ptsOn
-      ? [
-          [vc, q.cap],
-          [vc, q.lim],
-          [q.vr, q.lim],
-          [q.vr, q.cap],
-        ]
-      : null;
+  const { vc, pl0, pp } = ptsArea(q, lst);
   const faint = 'stroke="#ef4444" stroke-opacity=".4" stroke-width="1"';
   o.push(pg(on0(ev), 'none', ' ' + faint));
   ev.forEach(([v, h]) => o.push(ln([0, v, h], [F, v, h], faint)));
@@ -348,9 +367,18 @@ export function isoSvg(q, k, top, F, Wmax, Fm) {
   if (pp)
     for (let h = q.cap + app.S.resH; h < q.lim - 0.01; h += app.S.resH) {
       const st = 'stroke="#fb7185" stroke-width=".8" stroke-dasharray="3 3"';
-      o.push(ln([0, vc, h], [F, vc, h], st), ln([F, vc, h], [F, q.vr, h], st));
+      o.push(ln([0, pl0, h], [F, pl0, h], st), ln([F, pl0, h], [F, q.vr, h], st));
     }
   if (pp) o.push(pg(onF(pp), 'rgba(251,113,133,.12)', ' stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4 3"'));
+  // Single and Layered: the slope runs on up to the top with points
+  if (pp && pl0 > vc + 0.5)
+    o.push(
+      ln(
+        [F, vc, q.cap],
+        [F, q.vAt(q.lim, q.swMax), q.lim],
+        'stroke="#ef4444" stroke-width="1.2" stroke-dasharray="4 3"',
+      ),
+    );
   const dash = 'stroke="var(--mute)" stroke-dasharray="3 3"';
   if (q.cap > q.swMax + 0.5)
     o.push(
@@ -396,7 +424,7 @@ export function isoSvg(q, k, top, F, Wmax, Fm) {
     o.push(`<text x="${A[0]}" y="${A[1] + 4}" text-anchor="middle">${q.W} ft street</text>`);
   }
   const rl = [[q.cap, `cap <tspan class="v">${f1(q.cap)}</tspan>`, '']];
-  if (ptsOn) rl.push([q.lim, `<tspan class="v">${f1(q.lim)}</tspan> with points`, 'p']);
+  if (pp) rl.push([q.lim, `<tspan class="v">${f1(q.lim)}</tspan> with points`, 'p']);
   if (q.nc) rl.push([q.comTop, `${q.nc} commercial`, '']);
   const lab = rl
     .map(([h, t, cl]) => ({

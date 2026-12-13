@@ -41,17 +41,31 @@ export function emit(b, F) {
 }
 
 export function panels(b, F) {
-  const bw = (b.u1 - b.u0) / b.bays;
   let y = 0;
   b.fl.forEach((f, j) => {
     const y0 = y,
       y1 = y + f[0];
     y = y1;
-    if (j >= b.np || f[1] === 'res') return;
+    // the street wall floors, and commercial floors set back above it
+    if (f[1] === 'res' || (j >= b.np && f[1] !== 'com')) return;
+    const box = (b.boxes || []).find((q) => q.y0 <= y0 + 0.01 && q.y1 >= y1 - 0.01),
+      u0 = box ? box.a0 : b.u0,
+      v = box && j >= b.np ? box.v0 : 0,
+      bw = ((box ? box.a1 : b.u1) - u0) / b.bays,
+      up = b.sfUp && b.sfUp[j];
     for (let q = 0; q < b.bays; q++) {
-      const a = b.u0 + q * bw,
-        k = f[1] === 'mfg' ? 'fm' : j === 0 && f[1] === 'com' ? 'sf_' + (b.sfTypes[q] || 'vac') : q % 2 ? 'f4' : 'f3';
-      obox(F, a + 0.8, a + bw - 0.8, -0.8, 0, y0 + 1.2, y1 - 1.2, k);
+      const a = u0 + q * bw,
+        k =
+          f[1] === 'mfg'
+            ? 'fm'
+            : j === 0 && f[1] === 'com'
+              ? 'sf_' + (b.sfTypes[q] || 'vac')
+              : up && up[q]
+                ? 'sf_' + up[q]
+                : q % 2
+                  ? 'f4'
+                  : 'f3';
+      obox(F, a + 0.8, a + bw - 0.8, v - 0.8, v, y0 + 1.2, y1 - 1.2, k);
       if (j === 0 && f[1] !== 'mfg')
         obox(F, a + 2.5, a + 2.5 + Math.min(5, bw / 3), -1.4, -0.8, 0.2, Math.min(9, y1 - 1.5), 'door');
     }
@@ -268,6 +282,12 @@ export function genFace(i, k, r, zone, F) {
           },
           (_, q) => app.S.sf[fk + ':' + p + ':' + q] || pickSF(app.S, i, k, F.f, p * 64 + q),
         );
+        // Commercial floors above the ground: a use per bay where one was picked, else upper commercial.
+        b.sfUp = {};
+        b.fl.forEach((f, j) => {
+          if (j > 0 && f[1] === 'com')
+            b.sfUp[j] = Array.from({ length: b.bays }, (_, q) => app.S.sf[`${fk}:${p}:${j}:${q}`] || null);
+        });
         app.B.push(b);
         emit(b, F);
       }

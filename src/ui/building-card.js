@@ -1,7 +1,7 @@
 import { app } from '../app.js';
 import { blockHasEmpty, emptyBlock, fillBlock, isE, moveBy, readGroups, setBo, setLots } from '../layout/groups.js';
 import { autoZones } from '../layout/hub.js';
-import { focusSel, rebuild } from '../scene/build.js';
+import { rebuild } from '../scene/build.js';
 import { highlight } from '../scene/highlight.js';
 import { FN, SF, SFN, TYPES, ZCOL, ZN } from '../state/catalog.js';
 import { save } from '../state/save.js';
@@ -299,16 +299,19 @@ export function card() {
  <dt>Lot area</dt><dd>${fmt(b.area)} sq ft, ${app.S.lotD} ft deep${b.small ? `. <span class="warn">Under the ${fmt(app.S.minAreaUp)} sq ft minimum, so it stops at the street wall</span>` : ''}</dd>
  <dt>Multiple</dt><dd>${b.m} (${b.wide ? 'wide' : 'narrow'} street, ${z[0]})</dd>
  <dt>Street wall</dt><dd>${fmt(b.swA)} ft allowed (${swHow}), ${fmt(b.swBuilt)} ft built</dd>
- <dt>Setback</dt><dd>${b.nf > b.np ? `${b.d.toFixed(1)} ft, one step above the street wall, slope ${b.slope}:1` : 'None, the building stays under the street wall'}</dd>
+ <dt>Setback</dt><dd>${b.nf > b.np ? (b.d2 > b.d + 0.05 ? `${b.d.toFixed(1)} ft above the street wall, ${b.d2.toFixed(1)} ft above the cap, slope ${b.slope}:1` : `${b.d.toFixed(1)} ft, one step above the street wall, slope ${b.slope}:1`) : 'None, the building stays under the street wall'}</dd>
  <dt>Height</dt><dd>${fmt(b.H)} ft of ${fmt(b.cap)} ft cap${b.ptsUsed ? `, ${fmt(b.lim)} ft with points` : ''}${b.tH ? `, tower to ${fmt(b.Hall)} ft` : ''}${b.cut ? '. Trimmed so the upper floors fit behind the slope and rear yard' : ''}${b.towerBlocked ? `. <span class="warn">A tower needs ${fmt(app.S.towerArea)} sq ft of lot</span>` : ''}</dd>
  <dt>Floors</dt><dd>${[b.nCom && `${b.nCom} commercial at ${app.S.comH} ft`, b.nOff && `${b.nOff} office at ${app.S.comH} ft`, b.nMfg && `${b.nMfg} manufacturing at ${app.S.mfgH} ft`, b.nRes && `${b.nRes} residential at ${app.S.resH} ft`].filter(Boolean).join(', ')}${b.nPts ? `. Top ${b.nPts} in points height` : ''}${b.tH ? `. Tower adds ${app.S.towerFl}` : ''}</dd>
  <dt>Storefronts</dt><dd>${b.storefronts ? `${b.storefronts} on the ground floor, ${fmt(fr / b.bays)} ft each` : 'None on the ground floor'}${b.upperCom ? `, ${b.upperCom} commercial units above` : ''}</dd>
  <dt>Rear yard</dt><dd>${b.rear} ft, above floor ${Math.min(b.full, b.np)}</dd>
- <dt>Floor area</dt><dd>${fmt(b.gfa)} sq ft, FAR ${(b.gfa / b.area).toFixed(1)} on its lot</dd></dl>${b.storefronts ? `<p class="note" style="margin:12px 0 6px">Ground-floor storefronts, in order along the street</p><div class="sfgrid">${b.sfTypes.map((t, q) => `<label><span class="sw" style="background:${SFN[t][2]}"></span><select data-q="${q}" aria-label="Storefront ${q + 1}">${SF.map((o) => `<option value="${o[0]}" ${o[0] === t ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label>`).join('')}</div>` : ''}`;
+ <dt>Floor area</dt><dd>${fmt(b.gfa)} sq ft, FAR ${(b.gfa / b.area).toFixed(1)} on its lot</dd></dl>${comPickers(b)}`;
   el.querySelectorAll('.sfgrid select').forEach(
     (x) =>
       (x.onchange = () => {
-        app.S.sf[b.fk + ':' + b.start + ':' + x.dataset.q] = x.value;
+        const j = +(x.dataset.j || 0),
+          key = j ? `${b.fk}:${b.start}:${j}:${x.dataset.q}` : `${b.fk}:${b.start}:${x.dataset.q}`;
+        if (x.value) app.S.sf[key] = x.value;
+        else delete app.S.sf[key];
         rebuild();
       }),
   );
@@ -389,6 +392,36 @@ export function card() {
   }
 }
 
+/**
+ * A use for each bay of each commercial floor, top floor first, bays in order along the street.
+ * The ground floor holds storefronts. Floors above start as upper commercial until a use is picked.
+ */
+function comPickers(b) {
+  const rows = [];
+  b.fl.forEach((f, j) => {
+    if (f[1] !== 'com') return;
+    if (j === 0 && b.storefronts) rows.push({ j, types: b.sfTypes });
+    else if (j > 0 && b.sfUp && b.sfUp[j]) rows.push({ j, types: b.sfUp[j] });
+  });
+  if (!rows.length) return '';
+  const opts = (j, t) =>
+    (j ? [['', 'Upper commercial'], ...SF] : SF)
+      .map((o) => `<option value="${o[0]}" ${o[0] === (t || '') ? 'selected' : ''}>${o[1]}</option>`)
+      .join('');
+  return `<p class="note" style="margin:12px 0 6px">Commercial floors, bay by bay along the street. Turn on Storefront colors to see them on the board.</p>${rows
+    .reverse()
+    .map(
+      ({ j, types }) =>
+        `<div class="sffloor"><span class="sfl">${j ? `Floor ${j + 1}` : 'Ground floor'}</span><div class="sfgrid">${types
+          .map(
+            (t, q) =>
+              `<label><span class="sw" style="background:${t ? SFN[t][2] : 'var(--f3)'}"></span><select data-j="${j}" data-q="${q}" aria-label="${j ? `Floor ${j + 1}` : 'Ground floor'}, bay ${q + 1}">${opts(j, t)}</select></label>`,
+          )
+          .join('')}</div></div>`,
+    )
+    .join('')}`;
+}
+
 export function typeOpts(r, cur) {
   return ['empty', 'mixed', 'res', 'office', ...(r === 2 ? ['mfg'] : []), 'hold']
     .map((t) => `<option value="${t}" ${t === cur ? 'selected' : ''}>${TYPES[t]}</option>`)
@@ -396,10 +429,16 @@ export function typeOpts(r, cur) {
 }
 
 export function init1() {
+  // The panel's title names what is selected: Building, Row or Block. The card's own heading
+  // moves into its first line, unless the card already shows it (a building's Type picker).
+  const KIND = { b: 'Building', row: 'Row', blk: 'Block' };
   new MutationObserver(() => {
     const h = $('mbody').querySelector(':scope>h3');
     if (h) {
-      $('mtitle').textContent = h.textContent;
+      const t = app.sel && KIND[app.sel.kind],
+        w = $('mbody').querySelector(':scope>.where');
+      if (t && w && !$('mbody').querySelector('#ty')) w.prepend(`${h.textContent}. `);
+      $('mtitle').textContent = t || h.textContent;
       h.remove();
     }
   }).observe($('mbody'), {
@@ -411,6 +450,4 @@ export function init1() {
   };
 }
 
-export function init2() {
-  $('mzoom').onclick = () => focusSel();
-}
+export function init2() {}

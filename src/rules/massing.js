@@ -26,10 +26,17 @@ export function massing(cfg, b) {
   while (n < 300 && sumH(fF(n)) < mw - 0.01 && sumH(fF(n + 1)) <= lim + 0.01) n++;
   const cRear = cfg.cornerRear === 'none' && (b.endA || b.endB),
     rear = cRear ? 0 : Math.min(cfg.rearR[r], Ld - 15);
+  // Floors above the cap (points, corner extra) and the setback slope:
+  // 'ignore' they stack on the floors below at the same setback, through the slope.
+  // 'single' the whole mass above the street wall sets back far enough that the top meets the slope.
+  // 'layered' the mass below the cap keeps its setback, the floors above it step back again to meet
+  // the slope, at least the smallest setback further.
+  const pm = cfg.ptsSetback === 'single' || cfg.ptsSetback === 'layered' ? cfg.ptsSetback : 'ignore';
   let fl,
     np,
     H,
     d,
+    d2,
     cut = false;
   for (;;) {
     fl = fF(n);
@@ -43,11 +50,11 @@ export function massing(cfg, b) {
     }
     if (!np && n) np = 1;
     H = sumH(fl);
-    d =
-      n > np
-        ? Math.max((Math.min(H, cap) - (cfg.slopeFrom === 'built' ? sumH(fl.slice(0, np)) : swA)) / slope, stp)
-        : 0;
-    if (n > np && (Ld - rear - d < 15 || w - (b.endA ? d : 0) - (b.endB ? d : 0) < 15)) {
+    const base = cfg.slopeFrom === 'built' ? sumH(fl.slice(0, np)) : swA,
+      over = n > np && H > cap + 0.01;
+    d = n > np ? Math.max(((pm === 'single' && over ? H : Math.min(H, cap)) - base) / slope, stp) : 0;
+    d2 = pm === 'layered' && over ? Math.max((H - base) / slope, d + stp) : d;
+    if (n > np && (Ld - rear - d2 < 15 || w - (b.endA ? d2 : 0) - (b.endB ? d2 : 0) < 15)) {
       n--;
       cut = true;
       continue;
@@ -62,11 +69,12 @@ export function massing(cfg, b) {
   fl.forEach((f, j) => {
     const up = j >= np,
       top = y + f[0],
-      kind = top > cap + 0.01 ? 'pts' : f[1];
-    const v0 = up ? d : 0,
+      kind = top > cap + 0.01 ? 'pts' : f[1],
+      dd = up ? (kind === 'pts' ? d2 : d) : 0;
+    const v0 = dd,
       v1 = !up && j < full ? Ld : Ld - rear,
-      a0 = b.u0 + (up && b.endA ? d : 0),
-      a1 = b.u1 - (up && b.endB ? d : 0),
+      a0 = b.u0 + (up && b.endA ? dd : 0),
+      a1 = b.u1 - (up && b.endB ? dd : 0),
       l = bx[bx.length - 1];
     if (l && l.kind === kind && l.v0 === v0 && l.v1 === v1 && l.a0 === a0 && l.a1 === a1 && l.fh === f[0]) l.y1 = top;
     else
@@ -86,9 +94,9 @@ export function massing(cfg, b) {
   const towerOK = b.tower && !small && area >= cfg.towerArea;
   if (towerOK) {
     const ta = (cfg.towerPct / 100) * area,
-      A0 = b.u0 + (n > np && b.endA ? d : 0),
-      A1 = b.u1 - (n > np && b.endB ? d : 0),
-      V0 = n > np ? d : 0,
+      A0 = b.u0 + (n > np && b.endA ? d2 : 0),
+      A1 = b.u1 - (n > np && b.endB ? d2 : 0),
+      V0 = n > np ? d2 : 0,
       V1 = Ld - rear;
     const tw = Math.min(A1 - A0, Math.sqrt(ta)),
       td = Math.min(V1 - V0, ta / Math.max(tw, 1));
@@ -131,6 +139,8 @@ export function massing(cfg, b) {
     Hall: H + tH,
     tH,
     d,
+    // setback of the floors above the cap: d unless the points setback is layered
+    d2,
     rear,
     full,
     swBuilt: sumH(fl.slice(0, np)),

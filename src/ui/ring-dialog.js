@@ -3,7 +3,7 @@ import { lotsFor } from '../rules/lots.js';
 import { rebuild } from '../scene/build.js';
 import { DEF } from '../state/defaults.js';
 import { save } from '../state/save.js';
-import { attrHead, attrNote, profiles, zoneRows } from './attribute-table.js';
+import { attrNote, profiles } from './attribute-table.js';
 import { isoSvg, secSvg } from './section-svg.js';
 import { syncUI } from './sync.js';
 import { $ } from '../util.js';
@@ -28,6 +28,7 @@ export const RK = [
   'slopeFrom',
   'cornerRear',
   'pts',
+  'ptsSetback',
 ];
 
 export const jc = (v) => JSON.parse(JSON.stringify(v));
@@ -75,6 +76,15 @@ export function dlgCols() {
 // One value for the whole board, under the table.
 export const dlgGlob = () => [
   { k: 'pts', l: 'Points available, 10 ft each', st: 1 },
+  {
+    k: 'ptsSetback',
+    l: 'Setback with points',
+    opts: [
+      ['single', 'Single'],
+      ['layered', 'Layered'],
+      ['ignore', 'Ignore'],
+    ],
+  },
   {
     k: 'slopeFrom',
     l: 'Slope starts at',
@@ -170,15 +180,14 @@ export function ringDraw() {
       ['Setback at<br>max wall', (p) => `${f1(p.A.d)}`],
       ['Tallest with<br>points', (p) => `${f1(p.lim)}`],
     ];
-  $('rattr').innerHTML = zoneRows(cfg, P, null);
   $('rattrN').textContent = attrNote(cfg, true);
-  $('rth3').innerHTML = twoRowHead(
-    'Zone',
-    cols.map(([h]) => ({ h, pair: true })),
-  );
+  $('rth3').innerHTML = twoRowHead('Zone', [
+    { h: 'Lots<br>needed', pair: false },
+    ...cols.map(([h]) => ({ h, pair: true })),
+  ]);
   $('rtd2').innerHTML = P.map(
     (q, r) =>
-      `<tr class="der"><td>${RING(r)}</td>${cols.map(([, f]) => `<td class="n">${f(q.n)}</td><td>${f(q.w)}</td>`).join('')}</tr>`,
+      `<tr class="der"><td>${RING(r)}</td><td>${lotsFor(cfg, r, cfg.minLotSF[r])}</td>${cols.map(([, f]) => `<td class="n">${f(q.n)}</td><td>${f(q.w)}</td>`).join('')}</tr>`,
   ).join('');
   const c = RK.some((k) => JSON.stringify(app.D[k]) !== JSON.stringify(app.S[k]));
   $('rdOK').disabled = !c;
@@ -201,7 +210,6 @@ export function closeRD() {
 
 export function init() {
   app.D = null;
-  $('rattr').parentElement.tHead.innerHTML = attrHead(false);
   $('ringBtn').onclick = () => {
     if ($('ringDlg').hidden) openRD();
     else closeRD();
