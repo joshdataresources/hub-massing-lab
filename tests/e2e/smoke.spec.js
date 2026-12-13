@@ -5,7 +5,8 @@ const hub = (page, fn, arg) => page.evaluate(fn, arg);
 const parkPointer = (page) => page.mouse.move(1250, 620);
 
 // Block 4,4 is Ring 1 on the default board, 4,1 is Ring 2, 3,0 is Ring 2.
-const B44 = (page) => hub(page, () => ({ bx: __hub.G.bx[4], bz: __hub.G.bz[4], L: __hub.G.L, D: __hub.G.D, Ld: __hub.S.lotD }));
+const B44 = (page) =>
+  hub(page, () => ({ bx: __hub.G.bx[4], bz: __hub.G.bz[4], L: __hub.G.L, D: __hub.G.D, Ld: __hub.S.lotD }));
 
 async function placeBuilding(page) {
   await page.click('[data-rt="one"]');
@@ -54,7 +55,8 @@ test('drag a selected building along its face without moving the camera', async 
   const to = await screen(page, target.x, top, target.z);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  for (let s = 1; s <= 8; s++) await page.mouse.move(from.x + ((to.x - from.x) * s) / 8, from.y + ((to.y - from.y) * s) / 8);
+  for (let s = 1; s <= 8; s++)
+    await page.mouse.move(from.x + ((to.x - from.x) * s) / 8, from.y + ((to.y - from.y) * s) / 8);
   await page.mouse.up();
   await settle(page);
   const after = await hub(page, () => __hub.sel);
@@ -116,11 +118,16 @@ test('industrial outside Ring 3 is flagged as a variance', async ({ page }) => {
 
 // Taps the roof of the tallest building in a block, so the ray cannot land on a neighbour first.
 async function tapBlockRoof(page, i, k) {
-  const w = await hub(page, ([i, k]) => {
-    let best = null;
-    for (const b of __hub.B) if (b.i === i && b.k === k) for (const w of b.wb || []) if (!best || w[3] > best[3]) best = w;
-    return best;
-  }, [i, k]);
+  const w = await hub(
+    page,
+    ([i, k]) => {
+      let best = null;
+      for (const b of __hub.B)
+        if (b.i === i && b.k === k) for (const w of b.wb || []) if (!best || w[3] > best[3]) best = w;
+      return best;
+    },
+    [i, k],
+  );
   return tapWorld(page, (w[0] + w[1]) / 2, (w[4] + w[5]) / 2, w[3]);
 }
 
@@ -131,7 +138,9 @@ test('convert blocks with Zones: Ring 3 and Vacant lots', async ({ page }) => {
   await settle(page);
   await tapBlockRoof(page, 4, 4);
   expect(await hub(page, () => __hub.S.zones[4 * 9 + 4])).toBe('r3');
-  expect(await hub(page, () => __hub.B.filter((b) => b.i === 4 && b.k === 4 && b.fk).every((b) => b.r === 2))).toBe(true);
+  expect(await hub(page, () => __hub.B.filter((b) => b.i === 4 && b.k === 4 && b.fk).every((b) => b.r === 2))).toBe(
+    true,
+  );
 
   await page.hover('[data-rt="zone"]'); // the flyout folds while the pointer is on the board, hovering the tool reopens it
   await expect(page.locator('#addPop')).toBeVisible();
@@ -139,7 +148,9 @@ test('convert blocks with Zones: Ring 3 and Vacant lots', async ({ page }) => {
   await tapBlockRoof(page, 3, 1);
   expect(await hub(page, () => __hub.S.zones[1 * 9 + 3])).toBe('r2');
   expect(await hub(page, () => __hub.B.filter((b) => b.i === 3 && b.k === 1).length)).toBe(0);
-  expect(await hub(page, () => ['0', '1', '2', '3'].every((f) => (__hub.S.bo[`3,1,${f}:0`] || {}).type === 'empty'))).toBe(true);
+  expect(
+    await hub(page, () => ['0', '1', '2', '3'].every((f) => (__hub.S.bo[`3,1,${f}:0`] || {}).type === 'empty')),
+  ).toBe(true);
 });
 
 test('Ring rules: edit, drawings update, Submit changes the board', async ({ page }) => {
@@ -161,7 +172,9 @@ test('Ring rules: edit, drawings update, Submit changes the board', async ({ pag
   await expect(page.locator('#ringDlg')).toBeHidden();
   expect(await hub(page, () => __hub.S.capN)).toEqual([120, 150, 100]);
   expect(await fingerprint(page)).not.toBe(before);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hub-massing-lab-v2')).capN)).toEqual([120, 150, 100]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hub-massing-lab-v2')).capN)).toEqual([
+    120, 150, 100,
+  ]);
 });
 
 test('Cancel in Ring rules leaves the board unchanged', async ({ page }) => {
@@ -173,7 +186,10 @@ test('Cancel in Ring rules leaves the board unchanged', async ({ page }) => {
   await page.click('#rdCancel');
   await settle(page);
   await expect(page.locator('#ringDlg')).toBeHidden();
-  expect(await hub(page, () => [__hub.S.capN, __hub.S.rearR])).toEqual([[200, 150, 100], [30, 30, 30]]);
+  expect(await hub(page, () => [__hub.S.capN, __hub.S.rearR])).toEqual([
+    [200, 150, 100],
+    [30, 30, 30],
+  ]);
   expect(await fingerprint(page)).toBe(before);
 });
 

@@ -8,11 +8,14 @@ const three = (p) => readFileSync(`node_modules/three/${p}`, 'utf8');
 export const test = base.extend({
   errors: async ({}, use) => use([]),
   page: async ({ page, errors }, use) => {
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(`console: ${m.text()}`);
+    });
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     // The original loads three.js from CDNs. Serve the same r128 files from node_modules so runs are offline and repeatable.
     await page.route('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', (r) =>
-      r.fulfill({ contentType: 'text/javascript', body: three('build/three.min.js') }));
+      r.fulfill({ contentType: 'text/javascript', body: three('build/three.min.js') }),
+    );
     await page.route('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/**', (r) => {
       const p = new URL(r.request().url()).pathname.replace('/npm/three@0.128.0/', '');
       return r.fulfill({ contentType: 'text/javascript', body: three(p) });
@@ -67,7 +70,10 @@ export const fingerprint = (page) =>
   page.evaluate(() => {
     const h = window.__hub;
     return JSON.stringify({
-      zones: h.S.zones, groups: h.S.groups, bo: h.S.bo, areas: h.S.areas,
+      zones: h.S.zones,
+      groups: h.S.groups,
+      bo: h.S.bo,
+      areas: h.S.areas,
       B: h.B.map((b) => [b.type, b.i, b.k, b.f, b.start, Math.round((b.Hall || 0) * 100)]),
     });
   });
