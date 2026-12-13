@@ -1,26 +1,18 @@
 /* The rest of the prototype script, still to be split into modules. */
 import THREE from './three-global.js';
 import { app } from './app.js';
+import { areaSnap } from './rules/areas.js';
+import { prof } from './rules/envelope.js';
+import { sumH } from './rules/floors.js';
+import { RI, RLOTS, defSizes, defType, lotsFor } from './rules/lots.js';
+import { massing } from './rules/massing.js';
+import { pickSF } from './rules/storefronts.js';
 import { AREA, FN, SF, SFN, SHARES, SHN, TYPES, ZCOL, ZN, ZVOL } from './state/catalog.js';
 import { DEF, SITES } from './state/defaults.js';
 import { rnd } from './state/random.js';
 import { save } from './state/save.js';
 import { ghosting, inSel, selList } from './state/selection.js';
 import { $, clamp, copy, fmt } from './util.js';
-
-export function pickSF(a, b, c, d) {
-  const w = (t) => Math.max(0, +app.S.mix[t[0]] || 0),
-    tot = SF.reduce((x, t) => x + w(t), 0);
-  if (!tot) return 'vac';
-  let x = rnd(a, b, c, d, 41) * tot;
-  for (const t of SF) {
-    x -= w(t);
-    if (x < 0) return t[0];
-  }
-  return 'vac';
-}
-
-/* ---------- board layout ---------- */
 
 export function layout() {
   const nbx = app.S.secX * 3,
@@ -285,197 +277,6 @@ export function obox(F, u0, u1, v0, v1, y0, y1, k) {
 }
 
 /* ---------- rules ---------- */
-
-export /* ---------- rules ---------- */
-function floorsFor(type, r, n, wide) {
-  const out = [];
-  let nb = 0,
-    bh = app.S.comH,
-    bk = 'com';
-  if (type === 'office') {
-    nb = n;
-    bk = 'off';
-  } else if (type === 'mfg') {
-    nb = Math.min(n, app.S.mfgFl);
-    bh = app.S.mfgH;
-    bk = 'mfg';
-  } else if (type === 'mixed' && !(app.S.comWhere === 'wide' && !wide))
-    nb = Math.min(n, app.S.comMode === 'pct' ? Math.round((app.S.comPct[r] / 100) * n) : app.S.comFl[r]);
-  for (let j = 0; j < n; j++) out.push(j < nb ? [bh, bk] : [app.S.resH, 'res']);
-  return out;
-}
-
-export const sumH = (fl) => fl.reduce((a, f) => a + f[0], 0);
-
-export function massing(b) {
-  const r = b.r,
-    m = b.wide ? app.S.mW[r] : app.S.mN[r],
-    Wc = clamp(b.W, 60, 100),
-    Ld = app.S.lotD,
-    w = b.u1 - b.u0,
-    area = w * Ld;
-  const swA = app.S.swMode === 'fixed' ? (b.wide ? app.S.swFW : app.S.swFN)[r] : Wc * m,
-    cap = (b.wide ? app.S.capW : app.S.capN)[r],
-    slope = Math.max(0.1, (b.wide ? app.S.slopeW : app.S.slopeN)[r]),
-    mw = app.S.minWallR[r],
-    stp = app.S.stepMinR[r];
-  const small = app.S.minAreaUp > 0 && area < app.S.minAreaUp,
-    pts = b.pts && !small,
-    cu = (b.endA || b.endB) && !small ? app.S.cornerUp : 0,
-    lim = small ? Math.min(swA, cap) : cap + (pts ? app.S.pts * 10 : 0) + cu;
-  const fF = (n) => floorsFor(b.type, r, n, b.wide),
-    tgt = Math.min(lim, Math.max(Math.min(mw, lim), lim * b.frac) + cu),
-    swT = Math.max(Math.min(mw, swA), swA * (b.swFrac || 1));
-  let n = 0;
-  while (n < 300 && sumH(fF(n + 1)) <= tgt + 0.01) n++;
-  while (n < 300 && sumH(fF(n)) < mw - 0.01 && sumH(fF(n + 1)) <= lim + 0.01) n++;
-  const cRear = app.S.cornerRear === 'none' && (b.endA || b.endB),
-    rear = cRear ? 0 : Math.min(app.S.rearR[r], Ld - 15);
-  let fl,
-    np,
-    H,
-    d,
-    cut = false;
-  for (;;) {
-    fl = fF(n);
-    let y = 0;
-    np = 0;
-    for (const f of fl) {
-      if (y + f[0] <= swT + 0.01) {
-        y += f[0];
-        np++;
-      } else break;
-    }
-    if (!np && n) np = 1;
-    H = sumH(fl);
-    d =
-      n > np
-        ? Math.max((Math.min(H, cap) - (app.S.slopeFrom === 'built' ? sumH(fl.slice(0, np)) : swA)) / slope, stp)
-        : 0;
-    if (n > np && (Ld - rear - d < 15 || w - (b.endA ? d : 0) - (b.endB ? d : 0) < 15)) {
-      n--;
-      cut = true;
-      continue;
-    }
-    break;
-  }
-  const nBase = fl.filter((f) => f[1] !== 'res').length,
-    full = app.S.rearFromR[r] === 'c' ? Math.max(1, nBase) : 1;
-  const bx = [];
-  let y = 0;
-  fl.forEach((f, j) => {
-    const up = j >= np,
-      top = y + f[0],
-      kind = top > cap + 0.01 ? 'pts' : f[1];
-    const v0 = up ? d : 0,
-      v1 = !up && j < full ? Ld : Ld - rear,
-      a0 = b.u0 + (up && b.endA ? d : 0),
-      a1 = b.u1 - (up && b.endB ? d : 0),
-      l = bx[bx.length - 1];
-    if (l && l.kind === kind && l.v0 === v0 && l.v1 === v1 && l.a0 === a0 && l.a1 === a1 && l.fh === f[0]) l.y1 = top;
-    else
-      bx.push({
-        a0,
-        a1,
-        v0,
-        v1,
-        y0: y,
-        y1: top,
-        kind,
-        fh: f[0],
-      });
-    y = top;
-  });
-  let tH = 0;
-  const towerOK = b.tower && !small && area >= app.S.towerArea;
-  if (towerOK) {
-    const ta = (app.S.towerPct / 100) * area,
-      A0 = b.u0 + (n > np && b.endA ? d : 0),
-      A1 = b.u1 - (n > np && b.endB ? d : 0),
-      V0 = n > np ? d : 0,
-      V1 = Ld - rear;
-    const tw = Math.min(A1 - A0, Math.sqrt(ta)),
-      td = Math.min(V1 - V0, ta / Math.max(tw, 1));
-    if (tw >= 15 && td >= 15 && app.S.towerFl > 0) {
-      const cu = (A0 + A1) / 2,
-        cv = (V0 + V1) / 2;
-      tH = app.S.towerFl * app.S.resH;
-      bx.push({
-        a0: cu - tw / 2,
-        a1: cu + tw / 2,
-        v0: cv - td / 2,
-        v1: cv + td / 2,
-        y0: H,
-        y1: H + tH,
-        kind: 'tower',
-        fh: app.S.resH,
-      });
-    }
-  }
-  let gfa = 0;
-  for (const q of bx) gfa += (q.a1 - q.a0) * (q.v1 - q.v0) * Math.round((q.y1 - q.y0) / q.fh);
-  const cnt = (k) => fl.filter((f) => f[1] === k).length,
-    bays = Math.max(1, Math.floor(w / app.S.bayW + 1e-6)),
-    gCom = fl[0] && fl[0][1] === 'com';
-  Object.assign(b, {
-    m,
-    swA,
-    swT,
-    cap,
-    slope,
-    lim,
-    area,
-    small,
-    ptsUsed: pts,
-    towerBlocked: b.tower && !towerOK,
-    fl,
-    nf: n,
-    np,
-    H,
-    Hall: H + tH,
-    tH,
-    d,
-    rear,
-    full,
-    swBuilt: sumH(fl.slice(0, np)),
-    gfa,
-    boxes: bx,
-    nCom: cnt('com'),
-    nOff: cnt('off'),
-    nRes: cnt('res'),
-    nMfg: cnt('mfg'),
-    nPts: fl.reduce((a, f, j) => a + (sumH(fl.slice(0, j + 1)) > cap + 0.01 ? 1 : 0), 0),
-    cut,
-    bays,
-    storefronts: gCom ? bays : 0,
-    upperCom: Math.max(0, cnt('com') - (gCom ? 1 : 0)) * bays,
-  });
-}
-
-/* ---------- selection ---------- */
-
-export /* ---------- blocks ---------- */
-function defType(r, i, k, f, p) {
-  if (rnd(i, k, f, p, 11) < app.S.hold[r] / 100) return 'hold';
-  if (r === 2 && rnd(i, k, f, p, 12) < app.S.mfgShare / 100) return 'mfg';
-  return (app.S.comMode === 'pct' ? app.S.comPct[r] : app.S.comFl[r]) > 0 ? 'mixed' : 'res';
-}
-
-export const lotsFor = (r, sf) =>
-  Math.max(1, Math.ceil(((sf != null ? sf : app.S.minLotSF[r]) - 0.01) / (app.S.lotW * app.S.lotD)));
-
-export function defSizes(n, r, i, k, f) {
-  const a = [];
-  let p = 0;
-  const mn = Math.max(1, Math.min(lotsFor(r), app.S.lotsMax[r])),
-    mx = Math.max(mn, app.S.lotsMax[r]);
-  while (p < n) {
-    const c = Math.min(n - p, mn + Math.floor(rnd(i, k, f, p, 5) * (mx - mn + 1)));
-    a.push(c);
-    p += c;
-  }
-  return a;
-}
 
 export function emit(b, F) {
   const gh = ghosting() && !inSel(b);
@@ -2884,19 +2685,6 @@ export function lotAt(x, z) {
 
 export const isEmptyLot = (lt) => lt && (app.S.bo[lt.fk + ':' + lt.gStart] || {}).type === 'empty';
 
-export const RI = {
-  r1: 0,
-  r2: 1,
-  r3: 2,
-};
-
-export const RLOTS = new Proxy(
-  {},
-  {
-    get: (o, z) => (RI[z] != null ? lotsFor(RI[z]) : undefined),
-  },
-);
-
 export const lotSel = (lt) => {
   const t = RLOTS[app.S.zones[lt.k * app.G.nbx + lt.i]] || 1,
     lot = Math.max(lt.gStart, Math.min(lt.lot, lt.gStart + lt.gSize - t));
@@ -3072,27 +2860,6 @@ export function nearStreet(x, z) {
 export function areaAt(i, k, x) {
   const lx = x - app.G.bx[i];
   return (app.S.areas || []).find((a) => a.i === i && a.k === k && lx >= a.a0 && lx <= a.a1);
-}
-
-export function areaSnap(i, k, x) {
-  const L = app.G.L,
-    Ld = app.S.lotD,
-    inner = L - 2 * Ld,
-    c = [0];
-  if (inner >= app.S.lotW) {
-    const n = Math.max(1, Math.floor(inner / app.S.lotW)),
-      uw = inner / n;
-    for (let j = 0; j <= n; j++) c.push(Ld + j * uw);
-  } else c.push(L / 2);
-  c.push(L);
-  if (app.S.areaShare >= 1) return [0, L];
-  const w = app.S.areaShare * L,
-    cx = clamp(x - app.G.bx[i], w / 2, L - w / 2),
-    sn = (v) => c.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
-  let a0 = sn(cx - w / 2),
-    a1 = sn(cx + w / 2);
-  if (a1 <= a0 + 0.1) a1 = c.find((v) => v > a0 + 0.1) || L;
-  return [a0, a1];
 }
 
 export function addArea(bk, x) {
@@ -4276,105 +4043,6 @@ export function dlgRows() {
           .join(''),
     )
     .join('');
-}
-
-export function prof(r, wide) {
-  const m = wide ? app.S.mW[r] : app.S.mN[r],
-    W = wide ? Math.max(app.S.avenue, 75) : app.S.street,
-    swA = app.S.swMode === 'fixed' ? (wide ? app.S.swFW : app.S.swFN)[r] : clamp(W, 60, 100) * m;
-  const cap = (wide ? app.S.capW : app.S.capN)[r],
-    sl = Math.max(0.1, (wide ? app.S.slopeW : app.S.slopeN)[r]),
-    swMax = Math.min(swA, cap),
-    mw = Math.min(app.S.minWallR[r], swMax),
-    Ld = app.S.lotD,
-    rear = Math.min(app.S.rearR[r], Ld - 15),
-    vr = Ld - rear,
-    stp = Math.min(app.S.stepMinR[r], vr),
-    lim = cap + app.S.pts * 10;
-  const fF = (n) => floorsFor('mixed', r, n, wide);
-  let nMax = 0;
-  while (nMax < 200 && sumH(fF(nMax + 1)) <= cap + 0.01) nMax++;
-  const mk = (minMode) => {
-    let n = nMax;
-    for (;;) {
-      const fl = fF(n);
-      let np = 0,
-        y = 0;
-      if (minMode) {
-        while (np < n && y < mw - 0.01) {
-          y += fl[np][0];
-          np++;
-        }
-        if (y > swMax + 0.01) {
-          np = 0;
-          y = 0;
-        }
-      }
-      if (!minMode || !np) {
-        np = 0;
-        y = 0;
-        for (const f of fl) {
-          if (y + f[0] <= swMax + 0.01) {
-            y += f[0];
-            np++;
-          } else break;
-        }
-      }
-      if (!np && n) np = 1;
-      const H = sumH(fl),
-        wb = sumH(fl.slice(0, np)),
-        d = n > np ? Math.max((H - (app.S.slopeFrom === 'built' ? wb : swA)) / sl, stp) : 0;
-      if (n > np && vr - d < 15) {
-        n--;
-        continue;
-      }
-      return {
-        fl,
-        n,
-        np,
-        H,
-        wb,
-        d,
-      };
-    }
-  };
-  const A = mk(0),
-    B = mk(1),
-    nc = A.fl.filter((f) => f[1] !== 'res').length,
-    full = app.S.rearFromR[r] === 'c' ? Math.max(1, nc) : 1,
-    fullH = sumH(A.fl.slice(0, full));
-  const vAt = (h, w0) => Math.min(vr, Math.max(stp, (h - w0) / sl));
-  const env = (w0) => {
-    const a = [[0, w0]];
-    if (w0 < cap) {
-      const v = (cap - w0) / sl;
-      a.push(v <= vr ? [v, cap] : [vr, w0 + sl * vr]);
-    }
-    return a;
-  };
-  return {
-    r,
-    wide,
-    W,
-    swA,
-    swMax,
-    mw,
-    cap,
-    sl,
-    lim,
-    Ld,
-    rear,
-    vr,
-    stp,
-    A,
-    B,
-    nc,
-    full,
-    fullH,
-    comTop: sumH(A.fl.slice(0, nc)),
-    vAt,
-    env,
-  };
 }
 
 export function secSvg(q, k, top, iso, Fr, Wmax) {
