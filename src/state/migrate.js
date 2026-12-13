@@ -25,6 +25,8 @@ export function init() {
     app.S.water = true;
     app.S.waterSides = 'sides';
   }
+  // Walking speed is fixed at 3 mph. Older saves may have another speed.
+  app.S.walk = 3;
   // Inspect always isolates and measures now. Older saves may have them off.
   app.S.isolate = true;
   app.S.measure = true;

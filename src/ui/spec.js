@@ -65,20 +65,6 @@ export const SPEC = [
     t: 'ph',
   },
   {
-    h: 'Walksheds',
-    tab: 'board',
-  },
-  {
-    k: 'walk',
-    l: 'Walking speed',
-    min: 2,
-    max: 4,
-    st: 0.1,
-    u: 'mph',
-    t: 'ph',
-    n: 'Turns the 5, 10 and 20 minute rings into distance along the streets. Used by Station and Redraw rings',
-  },
-  {
     h: 'Lots',
     tab: 'streets',
   },

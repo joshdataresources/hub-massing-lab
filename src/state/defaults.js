@@ -29,6 +29,7 @@ export const DEF = {
   // or 'all' (waterSides). migrate.js turns either into the four sides above, once.
   water: true,
   waterSides: 'sides',
+  // walking speed in mph, fixed: turns the 5, 10 and 20 minute rings into distance along the streets
   walk: 3,
   swMode: 'mult',
   mN: [2, 1.5, 1],

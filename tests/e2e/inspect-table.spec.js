@@ -591,3 +591,17 @@ test('no placeholder tags or wording anywhere', async ({ page }) => {
   await page.click('#ringBtn');
   await expect(page.locator('#ringDlg')).not.toContainText(/placeholder/i);
 });
+
+test('walking speed is fixed at 3 mph, with no slider, also for older saves', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('#n-walk')).toHaveCount(0);
+  await expect(page.locator('#pane-board')).not.toContainText(/Walksheds|Walking speed/);
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('hub-massing-lab-v2'));
+    s.walk = 3.6;
+    localStorage.setItem('hub-massing-lab-v2', JSON.stringify(s));
+  });
+  await page.reload();
+  await open(page, { keepStorage: true });
+  expect(await hub(page, () => __hub.S.walk)).toBe(3);
+});
