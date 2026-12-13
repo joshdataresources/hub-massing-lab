@@ -1,21 +1,21 @@
-import { app } from '../app.js';
+/* Pure: every input is passed in. cfg is the board settings (app.S or a draft of it). */
 import { floorsFor, sumH } from './floors.js';
 import { clamp } from '../util.js';
 
-export function prof(r, wide) {
-  const m = wide ? app.S.mW[r] : app.S.mN[r],
-    W = wide ? Math.max(app.S.avenue, 75) : app.S.street,
-    swA = app.S.swMode === 'fixed' ? (wide ? app.S.swFW : app.S.swFN)[r] : clamp(W, 60, 100) * m;
-  const cap = (wide ? app.S.capW : app.S.capN)[r],
-    sl = Math.max(0.1, (wide ? app.S.slopeW : app.S.slopeN)[r]),
+export function prof(cfg, r, wide) {
+  const m = wide ? cfg.mW[r] : cfg.mN[r],
+    W = wide ? Math.max(cfg.avenue, 75) : cfg.street,
+    swA = cfg.swMode === 'fixed' ? (wide ? cfg.swFW : cfg.swFN)[r] : clamp(W, 60, 100) * m;
+  const cap = (wide ? cfg.capW : cfg.capN)[r],
+    sl = Math.max(0.1, (wide ? cfg.slopeW : cfg.slopeN)[r]),
     swMax = Math.min(swA, cap),
-    mw = Math.min(app.S.minWallR[r], swMax),
-    Ld = app.S.lotD,
-    rear = Math.min(app.S.rearR[r], Ld - 15),
+    mw = Math.min(cfg.minWallR[r], swMax),
+    Ld = cfg.lotD,
+    rear = Math.min(cfg.rearR[r], Ld - 15),
     vr = Ld - rear,
-    stp = Math.min(app.S.stepMinR[r], vr),
-    lim = cap + app.S.pts * 10;
-  const fF = (n) => floorsFor('mixed', r, n, wide);
+    stp = Math.min(cfg.stepMinR[r], vr),
+    lim = cap + cfg.pts * 10;
+  const fF = (n) => floorsFor(cfg, 'mixed', r, n, wide);
   let nMax = 0;
   while (nMax < 200 && sumH(fF(nMax + 1)) <= cap + 0.01) nMax++;
   const mk = (minMode) => {
@@ -47,7 +47,7 @@ export function prof(r, wide) {
       if (!np && n) np = 1;
       const H = sumH(fl),
         wb = sumH(fl.slice(0, np)),
-        d = n > np ? Math.max((H - (app.S.slopeFrom === 'built' ? wb : swA)) / sl, stp) : 0;
+        d = n > np ? Math.max((H - (cfg.slopeFrom === 'built' ? wb : swA)) / sl, stp) : 0;
       if (n > np && vr - d < 15) {
         n--;
         continue;
@@ -65,7 +65,7 @@ export function prof(r, wide) {
   const A = mk(0),
     B = mk(1),
     nc = A.fl.filter((f) => f[1] !== 'res').length,
-    full = app.S.rearFromR[r] === 'c' ? Math.max(1, nc) : 1,
+    full = cfg.rearFromR[r] === 'c' ? Math.max(1, nc) : 1,
     fullH = sumH(A.fl.slice(0, full));
   const vAt = (h, w0) => Math.min(vr, Math.max(stp, (h - w0) / sl));
   const env = (w0) => {

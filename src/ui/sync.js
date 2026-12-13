@@ -1,5 +1,5 @@
 import { app } from '../app.js';
-import { RLOTS } from '../rules/lots.js';
+import { RLOTS } from '../state/derived.js';
 import { cfgCtl } from '../scene/controls.js';
 import { AREA, SHARES, ZCOL, ZN } from '../state/catalog.js';
 import { ringDer, ringRows } from './rules-module.js';

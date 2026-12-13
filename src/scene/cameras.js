@@ -18,8 +18,7 @@ export function zoomBy(k) {
   app.ctl.update();
 }
 
-export /* ---------- camera ---------- */
-function camPressed() {
+export function camPressed() {
   const b = $('camTog');
   if (b) {
     b.innerHTML = app.cam === ocam ? tbtn('persp', 'Persp') : tbtn('iso', 'Iso');

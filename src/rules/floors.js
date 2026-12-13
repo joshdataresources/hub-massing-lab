@@ -1,21 +1,20 @@
-import { app } from '../app.js';
+/* Pure: every input is passed in. cfg is the board settings (app.S or a draft of it). */
 
-export /* ---------- rules ---------- */
-function floorsFor(type, r, n, wide) {
+export function floorsFor(cfg, type, r, n, wide) {
   const out = [];
   let nb = 0,
-    bh = app.S.comH,
+    bh = cfg.comH,
     bk = 'com';
   if (type === 'office') {
     nb = n;
     bk = 'off';
   } else if (type === 'mfg') {
-    nb = Math.min(n, app.S.mfgFl);
-    bh = app.S.mfgH;
+    nb = Math.min(n, cfg.mfgFl);
+    bh = cfg.mfgH;
     bk = 'mfg';
-  } else if (type === 'mixed' && !(app.S.comWhere === 'wide' && !wide))
-    nb = Math.min(n, app.S.comMode === 'pct' ? Math.round((app.S.comPct[r] / 100) * n) : app.S.comFl[r]);
-  for (let j = 0; j < n; j++) out.push(j < nb ? [bh, bk] : [app.S.resH, 'res']);
+  } else if (type === 'mixed' && !(cfg.comWhere === 'wide' && !wide))
+    nb = Math.min(n, cfg.comMode === 'pct' ? Math.round((cfg.comPct[r] / 100) * n) : cfg.comFl[r]);
+  for (let j = 0; j < n; j++) out.push(j < nb ? [bh, bk] : [cfg.resH, 'res']);
   return out;
 }
 

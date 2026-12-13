@@ -1,22 +1,88 @@
 /* Phone layout and narrow windows. */
-@media(max-width:760px){
- .rail{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:64px;flex-direction:row;overflow-x:auto;padding:4px}
- .ri{min-width:56px;min-height:52px}.rsep{display:none}
- .mods{position:static;width:auto;margin:12px;overflow:visible;pointer-events:auto}
- .addpop,.clearpop{left:12px!important;top:auto!important;bottom:84px!important}
+@media (max-width: 760px) {
+  .rail {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    height: 64px;
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 4px;
+  }
+  .ri {
+    min-width: 56px;
+    min-height: 52px;
+  }
+  .rsep {
+    display: none;
+  }
+  .mods {
+    position: static;
+    width: auto;
+    margin: 12px;
+    overflow: visible;
+    pointer-events: auto;
+  }
+  .addpop,
+  .clearpop {
+    left: 12px !important;
+    top: auto !important;
+    bottom: 84px !important;
+  }
 }
 
-@media(max-width:1000px){.top{max-width:calc(100% - 440px)}.top .sub{display:none}}
-@media(max-width:760px){
- html,body{height:auto}
- .app{height:auto}
- .view{position:relative;height:62svh;min-height:380px}
- .top{max-width:calc(100% - 32px);padding:12px}
- .top h1{font-size:22px;line-height:28px}
- .tbar{top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:auto;right:16px;justify-content:flex-end}
- .clearpop{top:auto;bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+@media (max-width: 1000px) {
+  .top {
+    max-width: calc(100% - 440px);
+  }
+  .top .sub {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  html,
+  body {
+    height: auto;
+  }
+  .app {
+    height: auto;
+  }
+  .view {
+    position: relative;
+    height: 62svh;
+    min-height: 380px;
+  }
+  .top {
+    max-width: calc(100% - 32px);
+    padding: 12px;
+  }
+  .top h1 {
+    font-size: 22px;
+    line-height: 28px;
+  }
+  .tbar {
+    top: auto;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    left: auto;
+    right: 16px;
+    justify-content: flex-end;
+  }
+  .clearpop {
+    top: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
 
- .tbar{max-width:calc(100% - 32px)}
- .legend{display:none}
- .panel{position:static;width:auto;margin:12px max(12px,env(safe-area-inset-left,0px)) calc(16px + env(safe-area-inset-bottom,0px))}
+  .tbar {
+    max-width: calc(100% - 32px);
+  }
+  .legend {
+    display: none;
+  }
+  .panel {
+    position: static;
+    width: auto;
+    margin: 12px max(12px, env(safe-area-inset-left, 0px)) calc(16px + env(safe-area-inset-bottom, 0px));
+  }
 }

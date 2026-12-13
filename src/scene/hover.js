@@ -4,7 +4,7 @@ import { blockHasEmpty } from '../layout/groups.js';
 import { ringOf } from '../layout/hub.js';
 import { areaAt, blockAt, nearStreet, vLot } from '../layout/lookup.js';
 import { areaSnap } from '../rules/areas.js';
-import { RLOTS } from '../rules/lots.js';
+import { RLOTS } from '../state/derived.js';
 import { clearGroup, lineSeg } from './geometry.js';
 import { C } from './materials.js';
 import { renderer, scene } from './renderer.js';
@@ -107,7 +107,7 @@ export function hoverNow(e) {
     if (ab) {
       const ex = areaAt(ab.i, ab.k, g.x),
         rm = ex && ex.t === app.S.addType,
-        [a0, a1] = rm ? [ex.a0, ex.a1] : areaSnap(ab.i, ab.k, g.x),
+        [a0, a1] = rm ? [ex.a0, ex.a1] : areaSnap(app.S, app.G, ab.i, ab.k, g.x),
         x0 = app.G.bx[ab.i],
         z0 = app.G.bz[ab.k],
         y = 1.8,

@@ -2,7 +2,7 @@ import { app } from '../app.js';
 import { blockHasEmpty, emptyBlock, fillBlock } from '../layout/groups.js';
 import { ringOf } from '../layout/hub.js';
 import { areaAt, blockAt, isEmptyLot, lotAt } from '../layout/lookup.js';
-import { RLOTS } from '../rules/lots.js';
+import { RLOTS } from '../state/derived.js';
 import { rebuild } from '../scene/build.js';
 import { highlight } from '../scene/highlight.js';
 import { AREA, ZN } from '../state/catalog.js';

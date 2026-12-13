@@ -10,12 +10,14 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "e2e:original": "TARGET=original playwright test",
-    "format": "prettier --write src tests"
+    "format": "prettier --write src tests",
+    "check": "npm run build && vitest run && playwright test"
   },
   "dependencies": {
     "three": "0.128.0"
   },
   "devDependencies": {
+    "@babel/parser": "7.29.19",
     "@playwright/test": "1.66.0",
     "prettier": "3.10.2",
     "vite": "7.3.8",

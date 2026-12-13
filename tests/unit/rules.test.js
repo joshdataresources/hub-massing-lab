@@ -1,0 +1,237 @@
+// Each rule runs on a grid of inputs in both the refactored module and the original prototype
+// (reference/original.html, via oracle.js). They must agree exactly. The snapshot file records
+// what the code computes today, so later changes to the rules show up as a reviewable diff.
+import { describe, test, expect } from 'vitest';
+import { original } from './oracle.js';
+import { floorsFor, sumH } from '../../src/rules/floors.js';
+import { massing } from '../../src/rules/massing.js';
+import { prof } from '../../src/rules/envelope.js';
+import { lotsFor, defSizes, defType } from '../../src/rules/lots.js';
+import { areaSnap } from '../../src/rules/areas.js';
+import { pickSF } from '../../src/rules/storefronts.js';
+import { hash } from '../../src/rules/random.js';
+
+// Settings variants. Values come from the app's own options (DEF and the controls' ranges), not new numbers.
+const VARIANTS = {
+  defaults: {},
+  fixedWalls: { swMode: 'fixed' },
+  slopeFromAllowed: { slopeFrom: 'allowed' },
+  fullDepthCommercial: { rearFromR: ['c', 'c', 'c'] },
+  cornerNoRear: { cornerRear: 'none' },
+  minAreaUp: { minAreaUp: 6000 },
+  commercialShare: { comMode: 'pct' },
+  wideOnlyCommercial: { comWhere: 'wide' },
+  noPoints: { pts: 0 },
+  stGeorge: { lotW: 31, avenue: 100, street: 60 },
+  seed7: { seed: 7 },
+  // Gentle slopes push setbacks deep enough to trigger the floor cut-back path.
+  gentleSlopes: { slopeN: [1, 1, 1], slopeW: [1, 1, 1], stepMinR: [20, 20, 20] },
+};
+const pairs = (fn) => Object.entries(VARIANTS).map(([name, o]) => [name, o, fn]);
+const run = (overrides, f) => {
+  const o = original(overrides);
+  return { o, cfg: JSON.parse(JSON.stringify(o.S)) };
+};
+
+test('hash matches the original rnd', () => {
+  for (const seed of [1, 2, 7, 9973]) {
+    const o = original({ seed });
+    for (let a = 0; a < 6; a++)
+      for (const e of [5, 11, 12, 13, 41, 61])
+        expect(hash(seed, a, a * 3, 2, a + 1, e)).toBe(o.rnd(a, a * 3, 2, a + 1, e));
+  }
+});
+
+describe('floorsFor', () => {
+  for (const [name, ov] of pairs()) {
+    test(name, () => {
+      const { o, cfg } = run(ov);
+      const out = [];
+      for (const type of ['mixed', 'res', 'office', 'mfg'])
+        for (const r of [0, 1, 2])
+          for (const n of [0, 1, 2, 3, 8, 20])
+            for (const wide of [false, true]) {
+              const got = floorsFor(cfg, type, r, n, wide);
+              expect(got).toEqual(o.floorsFor(type, r, n, wide));
+              out.push([type, r, n, wide, sumH(got), got.map((f) => f[1][0]).join('')]);
+            }
+      expect(out).toMatchSnapshot();
+    });
+  }
+});
+
+// Building records shaped like the ones genFace makes before calling massing.
+function buildings() {
+  const list = [];
+  for (const r of [0, 1, 2])
+    for (const [W, wide] of [
+      [60, false],
+      [80, true],
+      [100, true],
+    ])
+      for (const [u0, u1] of [
+        [0, 20],
+        [0, 60],
+        [40, 140],
+        [0, 200],
+      ])
+        for (const [endA, endB] of [
+          [false, false],
+          [true, false],
+          [false, true],
+        ])
+          for (const [pts, tower, frac, swFrac, type] of [
+            [false, false, 1, 1, 'mixed'],
+            [true, false, 0.55, 0.7, 'mixed'],
+            [true, true, 1, 1, 'mixed'],
+            [false, false, 0.8, 0.9, 'res'],
+            [false, false, 1, 1, 'office'],
+            [false, false, 1, 1, 'mfg'],
+          ])
+            list.push({ r, W, wide, u0, u1, endA, endB, pts, tower, frac, swFrac, type });
+  return list;
+}
+
+describe('massing', () => {
+  for (const [name, ov] of pairs()) {
+    test(name, () => {
+      const { o, cfg } = run(ov);
+      const summary = [];
+      for (const b of buildings()) {
+        const mine = { ...b },
+          theirs = { ...b };
+        massing(cfg, mine);
+        o.massing(theirs);
+        expect(mine).toEqual(JSON.parse(JSON.stringify(theirs)));
+        summary.push([
+          b.r,
+          b.W,
+          b.u1 - b.u0,
+          +b.endA,
+          +b.endB,
+          +b.pts,
+          +b.tower,
+          b.frac,
+          b.type,
+          mine.nf,
+          mine.np,
+          mine.H,
+          mine.Hall,
+          Math.round(mine.d * 100) / 100,
+          mine.gfa,
+        ]);
+      }
+      expect(summary).toMatchSnapshot();
+    });
+  }
+});
+
+describe('prof (Ring rules sections)', () => {
+  for (const [name, ov] of pairs()) {
+    test(name, () => {
+      const { o, cfg } = run(ov);
+      const out = [];
+      for (const r of [0, 1, 2])
+        for (const wide of [false, true]) {
+          const got = prof(cfg, r, wide),
+            theirs = o.prof(r, wide);
+          const data = JSON.parse(JSON.stringify(got));
+          expect(data).toEqual(JSON.parse(JSON.stringify(theirs)));
+          // prof also returns two helpers, vAt and env: compare them on sample heights
+          const fns = Object.keys(got)
+            .filter((k) => typeof got[k] === 'function')
+            .sort();
+          expect(fns).toEqual(
+            Object.keys(theirs)
+              .filter((k) => typeof theirs[k] === 'function')
+              .sort(),
+          );
+          const samples = {};
+          for (const k of fns)
+            for (const h of [0, 45, 60, 90, 120, 150, 200, 260])
+              for (const w0 of [45, 60, 120]) {
+                const a = got[k](h, w0);
+                expect(JSON.parse(JSON.stringify(a))).toEqual(JSON.parse(JSON.stringify(theirs[k](h, w0))));
+                samples[`${k}(${h},${w0})`] = a;
+              }
+          out.push({ r, wide, ...data, samples });
+        }
+      expect(out).toMatchSnapshot();
+    });
+  }
+});
+
+describe('lots', () => {
+  for (const [name, ov] of [...pairs(), ['tightLots', { minLotSF: [8000, 2500, 1000], lotsMax: [8, 3, 2] }]]) {
+    test(name, () => {
+      const { o, cfg } = run(ov);
+      const out = [];
+      for (const r of [0, 1, 2]) {
+        for (const sf of [undefined, 1000, 2000, 2001, 6000, 12500]) {
+          expect(lotsFor(cfg, r, sf)).toBe(o.lotsFor(r, sf));
+          out.push(['lotsFor', r, sf ?? null, lotsFor(cfg, r, sf)]);
+        }
+        for (const n of [1, 5, 10, 20, 27])
+          for (const [i, k, f] of [
+            [0, 0, 0],
+            [4, 4, 1],
+            [7, 2, 3],
+          ]) {
+            expect(defSizes(cfg, n, r, i, k, f)).toEqual(o.defSizes(n, r, i, k, f));
+            out.push(['defSizes', r, n, i, k, f, defSizes(cfg, n, r, i, k, f).join(',')]);
+          }
+        for (let p = 0; p < 12; p++) {
+          expect(defType(cfg, r, 3, 5, p % 4, p)).toBe(o.defType(r, 3, 5, p % 4, p));
+          out.push(['defType', r, p, defType(cfg, r, 3, 5, p % 4, p)]);
+        }
+      }
+      expect(out).toMatchSnapshot();
+    });
+  }
+});
+
+describe('areaSnap (park and industrial shares)', () => {
+  for (const [name, ov] of [
+    ['defaults', {}],
+    ['stGeorge', VARIANTS.stGeorge],
+    ['longBlock', { blockLen: 900 }],
+    ['shortBlock', { blockLen: 300 }],
+  ]) {
+    test(name, () => {
+      const out = [];
+      for (const areaShare of [0.25, 0.5, 0.75, 1]) {
+        const { o, cfg } = run({ ...ov, areaShare });
+        const G = JSON.parse(JSON.stringify(o.G));
+        for (const [i, k] of [
+          [0, 0],
+          [4, 4],
+        ])
+          for (let t = 0; t <= 10; t++) {
+            const x = o.G.bx[i] + (o.G.L * t) / 10;
+            const got = areaSnap(cfg, G, i, k, x);
+            expect(got).toEqual(o.areaSnap(i, k, x));
+            out.push([areaShare, i, k, t, ...got.map((v) => Math.round(v * 1000) / 1000)]);
+          }
+      }
+      expect(out).toMatchSnapshot();
+    });
+  }
+});
+
+test('pickSF (storefront types)', () => {
+  const out = [];
+  for (const ov of [
+    {},
+    { seed: 7 },
+    { mix: { groc: 5, food: 0, shop: 2, serv: 0, health: 1, care: 0, civic: 0, vac: 3 } },
+    { mix: { groc: 0, food: 0, shop: 0, serv: 0, health: 0, care: 0, civic: 0, vac: 0 } },
+  ]) {
+    const { o, cfg } = run(ov);
+    for (let q = 0; q < 24; q++) {
+      const got = pickSF(cfg, q % 9, q % 12, q % 4, q * 64 + 1);
+      expect(got).toBe(o.pickSF(q % 9, q % 12, q % 4, q * 64 + 1));
+      out.push(got);
+    }
+  }
+  expect(out).toMatchSnapshot();
+});

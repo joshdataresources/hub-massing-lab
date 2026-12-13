@@ -1,23 +1,25 @@
-import { app } from '../app.js';
-import { rnd } from '../state/random.js';
+/* Pure: every input is passed in. cfg is the board settings (app.S or a draft of it). */
+import { hash } from './random.js';
 
-export /* ---------- blocks ---------- */
-function defType(r, i, k, f, p) {
-  if (rnd(i, k, f, p, 11) < app.S.hold[r] / 100) return 'hold';
-  if (r === 2 && rnd(i, k, f, p, 12) < app.S.mfgShare / 100) return 'mfg';
-  return (app.S.comMode === 'pct' ? app.S.comPct[r] : app.S.comFl[r]) > 0 ? 'mixed' : 'res';
+/** Default building type for a lot group: holdout, manufacturing (Ring 3 only), mixed use or residential. */
+export function defType(cfg, r, i, k, f, p) {
+  if (hash(cfg.seed, i, k, f, p, 11) < cfg.hold[r] / 100) return 'hold';
+  if (r === 2 && hash(cfg.seed, i, k, f, p, 12) < cfg.mfgShare / 100) return 'mfg';
+  return (cfg.comMode === 'pct' ? cfg.comPct[r] : cfg.comFl[r]) > 0 ? 'mixed' : 'res';
 }
 
-export const lotsFor = (r, sf) =>
-  Math.max(1, Math.ceil(((sf != null ? sf : app.S.minLotSF[r]) - 0.01) / (app.S.lotW * app.S.lotD)));
+/** Lots one building needs to reach the ring's smallest lot area (or sf when given). */
+export const lotsFor = (cfg, r, sf) =>
+  Math.max(1, Math.ceil(((sf != null ? sf : cfg.minLotSF[r]) - 0.01) / (cfg.lotW * cfg.lotD)));
 
-export function defSizes(n, r, i, k, f) {
+/** Splits n lots on a face into buildings of seeded sizes. */
+export function defSizes(cfg, n, r, i, k, f) {
   const a = [];
   let p = 0;
-  const mn = Math.max(1, Math.min(lotsFor(r), app.S.lotsMax[r])),
-    mx = Math.max(mn, app.S.lotsMax[r]);
+  const mn = Math.max(1, Math.min(lotsFor(cfg, r), cfg.lotsMax[r])),
+    mx = Math.max(mn, cfg.lotsMax[r]);
   while (p < n) {
-    const c = Math.min(n - p, mn + Math.floor(rnd(i, k, f, p, 5) * (mx - mn + 1)));
+    const c = Math.min(n - p, mn + Math.floor(hash(cfg.seed, i, k, f, p, 5) * (mx - mn + 1)));
     a.push(c);
     p += c;
   }
@@ -29,10 +31,3 @@ export const RI = {
   r2: 1,
   r3: 2,
 };
-
-export const RLOTS = new Proxy(
-  {},
-  {
-    get: (o, z) => (RI[z] != null ? lotsFor(RI[z]) : undefined),
-  },
-);

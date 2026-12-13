@@ -95,7 +95,7 @@ export function genFace(i, k, r, zone, F) {
     fk = `${i},${k},${F.f}`;
   let sizes = r < 0 ? Array(n).fill(1) : app.S.groups[fk];
   if (r >= 0 && (!Array.isArray(sizes) || sizes.reduce((a, c) => a + c, 0) !== n || sizes.some((c) => !(c >= 1))))
-    sizes = defSizes(n, r, i, k, F.f);
+    sizes = defSizes(app.S, n, r, i, k, F.f);
   const AR = (app.S.areas || []).filter((a) => a.i === i && a.k === k),
     BLK = new Set(),
     EMP = new Set();
@@ -177,7 +177,7 @@ export function genFace(i, k, r, zone, F) {
     else {
       const ro = o.ring && RI[o.ring] != null ? RI[o.ring] : r;
       base.r = ro;
-      let type = o.type || defType(ro, i, k, F.f, p);
+      let type = o.type || defType(app.S, ro, i, k, F.f, p);
       if (type === 'mfg' && ro !== 2 && !o.var) type = 'mixed';
       base.variance =
         ro !== r
@@ -261,12 +261,12 @@ export function genFace(i, k, r, zone, F) {
             tag: o.label || '',
             own: o.frac != null || o.swFrac != null,
           });
-        massing(b);
+        massing(app.S, b);
         b.sfTypes = Array.from(
           {
             length: b.storefronts,
           },
-          (_, q) => app.S.sf[fk + ':' + p + ':' + q] || pickSF(i, k, F.f, p * 64 + q),
+          (_, q) => app.S.sf[fk + ':' + p + ':' + q] || pickSF(app.S, i, k, F.f, p * 64 + q),
         );
         app.B.push(b);
         emit(b, F);

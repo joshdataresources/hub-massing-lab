@@ -8,7 +8,7 @@ export function addArea(bk, x) {
   const ex = areaAt(bk.i, bk.k, x);
   if (ex && ex.t === app.S.addType) app.S.areas = app.S.areas.filter((a) => a !== ex);
   else {
-    const [a0, a1] = areaSnap(bk.i, bk.k, x);
+    const [a0, a1] = areaSnap(app.S, app.G, bk.i, bk.k, x);
     app.S.areas = app.S.areas.filter((a) => !(a.i === bk.i && a.k === bk.k && a.a0 < a1 - 0.1 && a.a1 > a0 + 0.1));
     const zz = app.S.zones[bk.k * app.G.nbx + bk.i];
     app.S.areas.push({

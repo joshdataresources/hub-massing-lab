@@ -152,8 +152,8 @@ export function ringDraw() {
     .forEach((b) => b.setAttribute('aria-pressed', b.dataset.rv === app.S.ringView));
   const P = withD(() =>
     [0, 1, 2].map((r) => ({
-      n: prof(r, false),
-      w: prof(r, true),
+      n: prof(app.S, r, false),
+      w: prof(app.S, r, true),
     })),
   );
   const Wmax = Math.max(...P.map((q) => q.w.W), app.S.street),
@@ -161,7 +161,7 @@ export function ringDraw() {
     tp = (q) => Math.max(q.cap, app.S.pts > 0 ? q.cap + app.D.pts * 10 : 0),
     topN = Math.max(...P.map((q) => tp(q.n))),
     topW = Math.max(...P.map((q) => tp(q.w)));
-  const F = (r) => Math.min(80, Math.max(20, lotsFor(r, app.D.minLotSF[r]) * app.S.lotW)),
+  const F = (r) => Math.min(80, Math.max(20, lotsFor(app.S, r, app.D.minLotSF[r]) * app.S.lotW)),
     Fm = Math.max(F(0), F(1), F(2)),
     k = iso
       ? Math.min(220 / ((Wmax + Fm + Ld) * 0.866), 380 / (topW + (Ld + Wmax + Fm) * 0.5))
@@ -182,7 +182,7 @@ export function ringDraw() {
       pc = app.S.comMode === 'pct';
     $('rattr').innerHTML = P.map(
       (q, r) =>
-        `<tr><td><span class="sw" style="background:var(--z${r + 1})"></span>Ring ${r + 1}</td><td>${fmt(app.D.minLotSF[r])}</td><td>${lotsFor(r, app.D.minLotSF[r])}</td><td>${n0(q.n.swMax)} / ${n0(q.w.swMax)}</td><td>${n0(app.D.minWallR[r])}</td><td>${n0(q.n.cap)} / ${n0(q.w.cap)}</td><td>${q.n.sl}:1 / ${q.w.sl}:1</td><td>${n0(app.D.stepMinR[r])}</td><td>${n0(q.n.rear)}</td><td>${app.D.rearFromR[r] === 'c' ? 'Commercial' : 'Ground floor'}</td><td>${pc ? app.D.comPct[r] + '%' : app.D.comFl[r]}</td><td>+${n0(app.D.pts * 10)}</td></tr>`,
+        `<tr><td><span class="sw" style="background:var(--z${r + 1})"></span>Ring ${r + 1}</td><td>${fmt(app.D.minLotSF[r])}</td><td>${lotsFor(app.S, r, app.D.minLotSF[r])}</td><td>${n0(q.n.swMax)} / ${n0(q.w.swMax)}</td><td>${n0(app.D.minWallR[r])}</td><td>${n0(q.n.cap)} / ${n0(q.w.cap)}</td><td>${q.n.sl}:1 / ${q.w.sl}:1</td><td>${n0(app.D.stepMinR[r])}</td><td>${n0(q.n.rear)}</td><td>${app.D.rearFromR[r] === 'c' ? 'Commercial' : 'Ground floor'}</td><td>${pc ? app.D.comPct[r] + '%' : app.D.comFl[r]}</td><td>+${n0(app.D.pts * 10)}</td></tr>`,
     ).join('');
     $('rattrN').textContent =
       `Heights, walls and yards in ft. Lots needed uses ${app.S.lotW} by ${app.S.lotD} ft lots, rounded up. Narrow street ${app.S.street} ft, wide street ${Math.max(app.S.avenue, 75)} ft. Draft values until you press Submit.`;
