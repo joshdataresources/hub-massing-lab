@@ -109,7 +109,7 @@ export function ringRows() {
     .join('');
   $('rtb').innerHTML = RH;
   $('rtn').innerHTML =
-    `<span class="pill t-rule">your rule</span>multiples and commercial floors. <span class="pill t-ph">placeholder</span>${app.S.swMode === 'fixed' ? 'fixed street walls, ' : ''}lots per building and holdouts.`;
+    `<span class="pill t-rule">your rule</span>multiples, caps, slopes and commercial floors. <span class="pill t-ph">placeholder</span>${app.S.swMode === 'fixed' ? 'fixed street walls, ' : ''}lots per building and holdouts.`;
 }
 
 export function ringDer() {

@@ -75,11 +75,6 @@
   font-family: Inter, sans-serif;
   font-size: 12px;
 }
-.lbl i {
-  font-style: normal;
-  font-weight: 500;
-  opacity: 0.75;
-}
 .lbl.env {
   color: #dc2626;
 }

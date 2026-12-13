@@ -233,8 +233,8 @@ export const SPEC = [
     max: 60,
     st: 5,
     u: 'ft',
-    t: 'ph',
-    n: 'Corner buildings on the avenues rise this much higher. 0 turns it off. A test value until the corner rule is written',
+    t: 'rule',
+    n: 'Corner buildings on the avenues rise this much higher. 0 turns it off',
   },
   {
     k: 'reach',

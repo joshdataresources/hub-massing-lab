@@ -331,8 +331,10 @@ test('inspecting a building turns to its street and draws its dimensions from it
   const all = labels.join('\n');
   const f = (n) => Math.round(n).toLocaleString('en-US');
   expect(all).toContain(`Street wall\n${f(b.W)} ft × ${b.m} = ${f(b.swA)} ft max\n${f(b.swBuilt)} ft built`);
-  expect(all).toContain(`Max height\n${f(b.cap)} ft cap, placeholder\n${f(b.H)} ft built`);
-  expect(all).toContain(`Setback slope ${b.slope}:1, placeholder`);
+  expect(all).toContain(`Max height\n${f(b.cap)} ft cap\n${f(b.H)} ft built`);
+  expect(all).toContain(`Setback slope ${b.slope}:1`);
+  // cap, slope and corner height come from your rules, so they carry no placeholder tag
+  expect(all).not.toContain('placeholder');
   expect(all).toContain(`${f(b.rear)} ft rear yard:`);
   expect(all).toContain(`Street width ${f(b.W)} ft`);
   if (b.lim > b.cap) expect(all).toContain(`= ${f(b.lim)} ft`);

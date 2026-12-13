@@ -68,9 +68,7 @@ export function computeAnchor() {
   return new THREE.Vector3((a[0] + a[1]) / 2, a[2], (a[3] + a[4]) / 2);
 }
 
-const num = (x) => String(+(+x).toFixed(2)),
-  // cap, slope and corner height are test values until the rules are written
-  PH = ', <i>placeholder</i>';
+const num = (x) => String(+(+x).toFixed(2));
 
 /**
  * Dimension lines for a new building, like a zoning diagram: the street wall against its limit,
@@ -109,7 +107,7 @@ function measureNew(b, P, push, lab) {
   lab.push({
     p: P(uR, vr, b.H / 2),
     c,
-    t: `<b>Max height</b><br>${b.small ? `${fmt(b.lim)} ft, small lot` : `${fmt(b.cap)} ft cap${PH}`}<br>${fmt(b.H)} ft built`,
+    t: `<b>Max height</b><br>${b.small ? `${fmt(b.lim)} ft, small lot` : `${fmt(b.cap)} ft cap`}<br>${fmt(b.H)} ft built`,
   });
   if (b.lim > b.H + 0.5) {
     const D = [];
@@ -122,28 +120,33 @@ function measureNew(b, P, push, lab) {
       corner = b.lim - b.cap - pts,
       add = [
         ...(pts ? [`+${fmt(pts)} ft with ${S.pts} points`] : []),
-        ...(corner > 0.5 ? [`+${fmt(corner)} ft corner${PH}`] : []),
+        ...(corner > 0.5 ? [`+${fmt(corner)} ft corner`] : []),
       ];
     if (add.length)
       lab.push({ p: P(uR, vr, (b.H + b.lim) / 2), c, cls: 'pts', t: `${add.join('<br>')}<br>= ${fmt(b.lim)} ft` });
   }
   if (b.tH > 0)
     lab.push({ p: P((b.u0 + b.u1) / 2, vr / 2, b.Hall + 14), t: `tower +${fmt(b.tH)} ft, ${fmt(b.Hall)} ft in all` });
-  // setback slope, dashed red on both sides, from the street wall it starts at, up past the top
+  // setback slope: the envelope draws it up to the cap, solid. Dashed red carries the same line on
+  // above the cap, past the top, so floors above the cap show against it.
   if (b.nf > b.np) {
-    const y0 = S.slopeFrom === 'built' ? b.swBuilt : b.swA;
+    const y0 = S.slopeFrom === 'built' ? b.swBuilt : b.swA,
+      v0 = Math.min(Math.max(0, (b.cap - y0) / b.slope), vr),
+      h0 = y0 + b.slope * v0;
     let yT = Math.max(b.lim, b.H) + 20,
       vT = (yT - y0) / b.slope;
     if (vT > vr) {
       vT = vr;
       yT = y0 + b.slope * vr;
     }
-    const D = [];
-    for (const u of [b.u0, b.u1]) for (const q of [P(u, 0, y0), P(u, vT, yT)]) D.push(q.x, q.y, q.z);
-    const sl = fat(D, '#ef4444', 2, [5, 4]);
-    sl.userData.meas = true;
-    app.selG.add(sl);
-    lab.push({ p: P(eL, vT, yT + 12), c, cls: 'env', t: `Setback slope ${num(b.slope)}:1${PH}` });
+    if (vT > v0 + 0.5) {
+      const D = [];
+      for (const u of [b.u0, b.u1]) for (const q of [P(u, v0, h0), P(u, vT, yT)]) D.push(q.x, q.y, q.z);
+      const sl = fat(D, '#ef4444', 2, [5, 4]);
+      sl.userData.meas = true;
+      app.selG.add(sl);
+    }
+    lab.push({ p: P(eL, vT, yT + 12), c, cls: 'env', t: `Setback slope ${num(b.slope)}:1` });
     lab.push({ p: P((b.u0 + b.u1) / 2, b.d / 2, b.swBuilt + 10), t: `setback ${fmt(b.d)} ft` });
     // Layered: the floors above the cap step back again
     const up = b.boxes.find((q) => q.kind === 'pts' && q.v0 > b.d + 0.5);
@@ -213,10 +216,11 @@ export function highlight() {
         nf = Math.min(b.full || 1, b.fl.length),
         gH = sumH(b.fl.slice(0, nf)) || app.S.comH,
         stp = Math.min(app.S.stepMinR[b.r] || 0, vr - 1),
-        hs = Math.min(b.cap, b.swA + b.slope * stp),
-        dc = Math.min(Math.max(stp, (b.cap - b.swA) / b.slope), vr - 1),
-        // where floors above the cap may go, by the points setback (see rules/massing.js)
+        // the slope starts where the rule starts it: the built or the allowed street wall
         base = app.S.slopeFrom === 'built' ? b.swBuilt : b.swA,
+        vCap = Math.min(Math.max(0, (b.cap - base) / b.slope), vr - 1),
+        dc = Math.min(Math.max(stp, vCap), vr - 1),
+        // where floors above the cap may go, by the points setback (see rules/massing.js)
         vTop = Math.min(Math.max(stp, (b.lim - base) / b.slope), vr - 1),
         pl0 =
           app.S.ptsSetback === 'single'
@@ -243,8 +247,8 @@ export function highlight() {
         fat(
           prof([
             [0, 0],
-            [0, b.swA],
-            [Math.min((b.cap - b.swA) / b.slope, vr - 1), b.cap],
+            [0, base],
+            [vCap, Math.min(b.cap, base + b.slope * vCap)],
             [vr, b.cap],
             [vr, gH],
             [Ld, gH],
