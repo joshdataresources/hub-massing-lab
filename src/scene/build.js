@@ -4,7 +4,7 @@ import { genBlock } from '../layout/generate.js';
 import { layout } from '../layout/grid.js';
 import { blockHasEmpty, emptyBlock } from '../layout/groups.js';
 import { interXY } from '../layout/hub.js';
-import { card, legend, mixRows, placeAt } from '../legacy.js';
+import { card, legend, mixRows } from '../legacy.js';
 import { gbox } from './accum.js';
 import { clearGroup, geom, lineSeg } from './geometry.js';
 import { highlight } from './highlight.js';
@@ -14,6 +14,7 @@ import { ocam, renderer, scene, sun } from './renderer.js';
 import { ZVOL } from '../state/catalog.js';
 import { save } from '../state/save.js';
 import { ghosting, selList } from '../state/selection.js';
+import { placeAt } from '../tools/building.js';
 import { $, clamp, fmt } from '../util.js';
 
 export function build() {

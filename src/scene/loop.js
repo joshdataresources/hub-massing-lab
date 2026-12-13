@@ -1,9 +1,9 @@
 import THREE from '../three-global.js';
 import { app } from '../app.js';
 import { centerXY, interXY } from '../layout/hub.js';
-import { pinsEl, renderPins } from '../legacy.js';
 import { computeAnchor, selRect } from './highlight.js';
 import { ocam, renderer, scene } from './renderer.js';
+import { pinsEl, renderPins } from '../tools/station.js';
 import { $, clamp } from '../util.js';
 
 export const pv = new THREE.Vector3();

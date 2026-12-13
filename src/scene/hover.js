@@ -3,13 +3,13 @@ import { app } from '../app.js';
 import { blockHasEmpty } from '../layout/groups.js';
 import { ringOf } from '../layout/hub.js';
 import { areaAt, blockAt, nearStreet, vLot } from '../layout/lookup.js';
-import { cast } from '../legacy.js';
 import { areaSnap } from '../rules/areas.js';
 import { RLOTS } from '../rules/lots.js';
 import { clearGroup, lineSeg } from './geometry.js';
 import { C } from './materials.js';
 import { renderer, scene } from './renderer.js';
 import { AREA, SHN } from '../state/catalog.js';
+import { cast } from '../tools/pointer.js';
 import { $ } from '../util.js';
 
 /* ---------- hover ---------- */

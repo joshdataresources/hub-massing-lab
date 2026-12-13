@@ -1,15 +1,12 @@
 /* The rest of the prototype script, still to be split into modules. */
 import THREE from './three-global.js';
 import { app } from './app.js';
-import { layout } from './layout/grid.js';
 import { blockHasEmpty, emptyBlock, fillBlock, isE, moveBy, readGroups, setBo, setLots } from './layout/groups.js';
-import { autoZones, centerXY, ringOf } from './layout/hub.js';
-import { areaAt, blockAt, isEmptyLot, lotAt, nearStreet } from './layout/lookup.js';
-import { areaSnap } from './rules/areas.js';
+import { autoZones } from './layout/hub.js';
 import { prof } from './rules/envelope.js';
 import { RLOTS, lotsFor } from './rules/lots.js';
 import { build, focusSel, rebuild } from './scene/build.js';
-import { fitView, streetView, useCam, zoomBy } from './scene/cameras.js';
+import { fitView, useCam, zoomBy } from './scene/cameras.js';
 import { cfgCtl } from './scene/controls.js';
 import { highlight } from './scene/highlight.js';
 import { readColors } from './scene/materials.js';
@@ -18,7 +15,9 @@ import { ocam, pcam, renderer } from './scene/renderer.js';
 import { AREA, FN, SF, SFN, SHARES, TYPES, ZCOL, ZN } from './state/catalog.js';
 import { DEF, SITES } from './state/defaults.js';
 import { save } from './state/save.js';
-import { ghosting, selList } from './state/selection.js';
+import { selList } from './state/selection.js';
+import { buildOnLot, customTap } from './tools/building.js';
+import { addStation } from './tools/station.js';
 import { $, clamp, copy, fmt } from './util.js';
 
 export const TICO = {
@@ -416,615 +415,11 @@ export function typeOpts(r, cur) {
     .join('');
 }
 
-/* ---------- picking and painting ---------- */
-export const ray = new THREE.Raycaster();
-
-export const mv = new THREE.Vector2();
-
-export const gp = new THREE.Vector3();
-
-export const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-
-export function cast(e) {
-  const rc = renderer.domElement.getBoundingClientRect();
-  mv.set(((e.clientX - rc.left) / rc.width) * 2 - 1, (-(e.clientY - rc.top) / rc.height) * 2 + 1);
-  ray.setFromCamera(mv, app.cam);
-  const hits = ray.intersectObjects(app.pickables, false),
-    bld = hits.length ? app.B[hits[0].object.userData.bids[Math.floor(hits[0].faceIndex / 10)]] : null;
-  return {
-    bld,
-    hit: hits.length ? hits[0].point : null,
-    g: ray.ray.intersectPlane(plane, gp)
-      ? {
-          x: gp.x,
-          z: gp.z,
-        }
-      : null,
-  };
-}
-
-export const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-
-export const dragPt = new THREE.Vector3();
-
-export function castAt(e, y) {
-  cast(e);
-  dragPlane.constant = -y;
-  return ray.ray.intersectPlane(dragPlane, dragPt)
-    ? {
-        x: dragPt.x,
-        z: dragPt.z,
-      }
-    : null;
-}
-
-export function stationAt(e, ground) {
-  const rc = cast(e);
-  let x, z;
-  if (rc.hit && !ground) {
-    x = rc.hit.x;
-    z = rc.hit.z;
-  } else if (rc.g) {
-    x = rc.g.x;
-    z = rc.g.z;
-  } else return;
-  let bi = 0,
-    bj = 0,
-    bd = 1e9,
-    be = 1e9;
-  app.G.ax.forEach((v, i) => {
-    const d = Math.abs(v + app.G.aw[i] / 2 - x);
-    if (d < bd) {
-      bd = d;
-      bi = i;
-    }
-  });
-  app.G.az.forEach((v, k) => {
-    const d = Math.abs(v + app.G.sw[k] / 2 - z);
-    if (d < be) {
-      be = d;
-      bj = k;
-    }
-  });
-  if (app.S.station[0] !== bi || app.S.station[1] !== bj) {
-    app.S.station = [bi, bj];
-    if (app.S.ringFollow) {
-      layout();
-      autoZones('follow');
-    }
-    rebuild();
-  }
-}
-
-export let pinsEl;
-
-export function renderPins() {
-  if (!Array.isArray(app.S.stations)) return;
-  const want = app.S.stations.length + 1;
-  if (pinsEl.children.length !== want) {
-    pinsEl.innerHTML =
-      app.S.stations
-        .map(
-          (q, ix) =>
-            `<button class="pin" data-kind="station" data-idx="${ix}" aria-label="Station ${ix + 1}. Drag to move it">Station${app.S.stations.length > 1 ? ' ' + (ix + 1) : ''}</button>`,
-        )
-        .join('') +
-      '<button class="pin center" data-kind="center" aria-label="Hub center. Drag to move it">Hub center</button>';
-  }
-}
-
-export const endPin = () => {
-  const d = app.pinDrag;
-  if (!d) return;
-  app.pinDrag = null;
-  app.ctl.enabled = true;
-  d.el.classList.remove('drag');
-  if (!d.moved) {
-    app.sel =
-      d.kind === 'center'
-        ? {
-            kind: 'center',
-          }
-        : {
-            kind: 'station',
-            idx: d.idx,
-          };
-    highlight();
-    card();
-  } else save();
-};
-
-export let paintSeen;
-
-export function paintAt(e) {
-  const { bld, g } = cast(e),
-    bk = bld
-      ? {
-          i: bld.i,
-          k: bld.k,
-        }
-      : g && blockAt(g.x, g.z);
-  if (!bk) return;
-  const j = bk.k * app.G.nbx + bk.i,
-    pk = bk.i + ',' + bk.k;
-  if (paintSeen.has(pk)) return;
-  paintSeen.add(pk);
-  app.S.areas = (app.S.areas || []).filter((a) => a.i !== bk.i || a.k !== bk.k);
-  app.sel = {
-    kind: 'blk',
-    ...bk,
-  };
-  if (app.S.paint === 'vac') {
-    const z = app.S.zones[j];
-    if (!(z && z[0] === 'r')) {
-      const rr = ringOf(bk.i, bk.k);
-      app.S.zones[j] = rr[0] === 'r' ? rr : 'r3';
-    }
-    fillBlock(bk.i, bk.k);
-    rebuild();
-    emptyBlock(bk.i, bk.k);
-    rebuild();
-    return;
-  }
-  app.S.zones[j] = app.S.paint;
-  fillBlock(bk.i, bk.k);
-  rebuild();
-}
-
 export const foldNow = () => {
   if (app.overPop || app.ringWarn || app.pendPlace || $('addPop').hidden) return;
   app.popFold = true;
   $('addPop').hidden = true;
 };
-
-export const lotSel = (lt) => {
-  const t = RLOTS[app.S.zones[lt.k * app.G.nbx + lt.i]] || 1,
-    lot = Math.max(lt.gStart, Math.min(lt.lot, lt.gStart + lt.gSize - t));
-  return {
-    kind: 'lot',
-    ...lt,
-    lot,
-    ntake: Math.min(t, lt.gStart + lt.gSize - lot),
-  };
-};
-
-export function placeAt(x, z, bk) {
-  if (bk && bk.i != null) {
-    x = clamp(x, app.G.bx[bk.i] + 1, app.G.bx[bk.i] + app.G.L - 1);
-    z = clamp(z, app.G.bz[bk.k] + 1, app.G.bz[bk.k] + app.G.D - 1);
-  }
-  const lt = lotAt(x, z);
-  if (!lt || !isEmptyLot(lt)) {
-    app.sel = {
-      kind: 'blk',
-      ...bk,
-    };
-    highlight();
-    card();
-    return;
-  }
-  app.sel = lotSel(lt);
-  buildOnLot(app.S.addType || 'mixed', (bk && bk.v) || app.pendVar);
-  app.pendVar = null;
-}
-
-export function buildOnLot(type, vring) {
-  const t = app.sel,
-    arr = app.G.faceSizes[t.fk].slice();
-  let gi = -1,
-    p = 0;
-  for (let j = 0; j < arr.length; j++) {
-    if (p === t.gStart) {
-      gi = j;
-      break;
-    }
-    p += arr[j];
-  }
-  if (gi < 0) return;
-  const before = t.lot - t.gStart,
-    n = Math.max(1, Math.min(t.ntake, t.gStart + t.gSize - t.lot)),
-    after = t.gSize - before - n,
-    parts = [];
-  if (before > 0) parts.push(before);
-  parts.push(n);
-  if (after > 0) parts.push(after);
-  arr.splice(gi, 1, ...parts);
-  app.S.groups[t.fk] = arr;
-  {
-    const zb = app.S.zones[t.k * app.G.nbx + t.i],
-      o = {
-        type,
-      };
-    if (vring && vring !== zb) o.ring = vring;
-    if (type === 'mfg' && (vring || zb) !== 'r3') o.var = true;
-    app.S.bo[t.fk + ':' + t.lot] = o;
-  }
-  if (after > 0)
-    app.S.bo[t.fk + ':' + (t.lot + n)] = {
-      type: 'empty',
-    };
-  app.sel = {
-    kind: 'b',
-    fk: t.fk,
-    start: t.lot,
-    lot: null,
-    i: t.i,
-    k: t.k,
-  };
-  rebuild();
-}
-
-export function addStation(kind) {
-  const tx = app.ctl.target.x,
-    tz = app.ctl.target.z;
-  let ai = 0,
-    sj = 0,
-    bd = 1e9,
-    be = 1e9;
-  app.G.ax.forEach((v, i) => {
-    const d = Math.abs(v + app.G.aw[i] / 2 - tx);
-    if (d < bd) {
-      bd = d;
-      ai = i;
-    }
-  });
-  app.G.az.forEach((v, k) => {
-    const d = Math.abs(v + app.G.sw[k] / 2 - tz);
-    if (d < be) {
-      be = d;
-      sj = k;
-    }
-  });
-  while (app.S.stations.some((q) => q[0] === ai && q[1] === sj) && ai < app.G.nbx) ai++;
-  app.S.stations.push(kind ? [ai, sj, kind] : [ai, sj]);
-  if (app.S.ringFollow && app.S.centerAuto) autoZones('follow');
-  app.sel = {
-    kind: 'station',
-    idx: app.S.stations.length - 1,
-  };
-  rebuild();
-}
-
-export function addArea(bk, x) {
-  app.S.areas = app.S.areas || [];
-  const ex = areaAt(bk.i, bk.k, x);
-  if (ex && ex.t === app.S.addType) app.S.areas = app.S.areas.filter((a) => a !== ex);
-  else {
-    const [a0, a1] = areaSnap(bk.i, bk.k, x);
-    app.S.areas = app.S.areas.filter((a) => !(a.i === bk.i && a.k === bk.k && a.a0 < a1 - 0.1 && a.a1 > a0 + 0.1));
-    const zz = app.S.zones[bk.k * app.G.nbx + bk.i];
-    app.S.areas.push({
-      i: bk.i,
-      k: bk.k,
-      a0,
-      a1,
-      t: app.S.addType,
-      var: app.S.addType === 'ind' && zz !== 'r3' && !!zz && zz[0] === 'r',
-    });
-  }
-  app.sel = {
-    kind: 'blk',
-    i: bk.i,
-    k: bk.k,
-  };
-  app.hovKey = '';
-  rebuild();
-}
-
-export function customTap(bld, g) {
-  if (app.oneMode && app.S.addType === 'vac') {
-    if (bld && bld.fk) {
-      app.S.bo[bld.fk + ':' + bld.start] = {
-        type: 'empty',
-      };
-      app.sel = {
-        kind: 'blk',
-        i: bld.i,
-        k: bld.k,
-      };
-      app.hovKey = '';
-      rebuild();
-    }
-    return;
-  }
-  if (app.oneMode && AREA[app.S.addType]) {
-    const ab =
-      (g && blockAt(g.x, g.z)) ||
-      (bld && bld.i != null
-        ? {
-            i: bld.i,
-            k: bld.k,
-          }
-        : null);
-    if (ab && g) addArea(ab, g.x);
-    return;
-  }
-  if (app.oneMode && g) {
-    const ab = blockAt(g.x, g.z);
-    if (ab && areaAt(ab.i, ab.k, g.x)) return;
-  }
-  const gb = g && blockAt(g.x, g.z),
-    bk = app.oneMode
-      ? gb ||
-        (bld && bld.i != null
-          ? {
-              i: bld.i,
-              k: bld.k,
-            }
-          : null)
-      : bld && bld.i != null
-        ? {
-            i: bld.i,
-            k: bld.k,
-          }
-        : gb;
-  if (!bk) return;
-  {
-    const j = bk.k * app.G.nbx + bk.i,
-      old = app.S.zones[j];
-    if (
-      !app.bypassWarn &&
-      app.S.addRing !== 'auto' &&
-      old[0] === 'r' &&
-      old !== app.S.addRing &&
-      app.B.some((b) => b.i === bk.i && b.k === bk.k && b.fk && b.boxes && b.type !== 'today')
-    ) {
-      app.ringWarn = {
-        bld,
-        g: g && {
-          x: g.x,
-          z: g.z,
-        },
-        bk,
-        old,
-        target: app.S.addRing,
-      };
-      $('ringWarnT').textContent = `This block is ${ZN[old][0]}, and its buildings follow ${ZN[old][0]} rules.`;
-      $('wConv').textContent = app.blockMode
-        ? `Rebuild the block as ${ZN[app.S.addRing][0]}`
-        : `Make the whole block ${ZN[app.S.addRing][0]}`;
-      $('wVar').textContent = `Variance: only the new building is ${ZN[app.S.addRing][0]}`;
-      $('wVar').hidden = !!app.blockMode;
-      syncUI();
-      return;
-    }
-    app.bypassWarn = false;
-    if (app.pendVar) {
-    } else if (app.S.addRing !== 'auto') {
-      if (app.S.zones[j] !== app.S.addRing) app.S.zones[j] = app.S.addRing;
-    } else if (old[0] !== 'r') {
-      const rg = ringOf(bk.i, bk.k);
-      app.S.zones[j] = rg[0] === 'r' ? rg : 'r3';
-    }
-  }
-  if (app.blockMode) {
-    fillBlock(bk.i, bk.k);
-    app.sel = {
-      kind: 'blk',
-      ...bk,
-    };
-    rebuild();
-    return;
-  }
-  if (app.oneMode) {
-    if (bld && bld.fk && bld.i === bk.i && bld.k === bk.k && blockHasEmpty(bk.i, bk.k)) {
-      app.sel = {
-        kind: 'b',
-        fk: bld.fk,
-        start: bld.start,
-        lot: null,
-        i: bld.i,
-        k: bld.k,
-      };
-      highlight();
-      card();
-      return;
-    }
-    if (!g) return;
-    if (!blockHasEmpty(bk.i, bk.k) || !app.G.faces[`${bk.i},${bk.k},0`]) {
-      emptyBlock(bk.i, bk.k);
-      app.pendPlace = {
-        x: g.x,
-        z: g.z,
-        i: bk.i,
-        k: bk.k,
-        v: app.pendVar,
-      };
-      app.pendVar = null;
-      rebuild();
-      return;
-    }
-    placeAt(g.x, g.z, bk);
-    return;
-  }
-  if (!blockHasEmpty(bk.i, bk.k)) {
-    emptyBlock(bk.i, bk.k);
-    app.sel = {
-      kind: 'blk',
-      ...bk,
-    };
-    rebuild();
-    return;
-  }
-  if (bld && bld.fk) {
-    app.sel = {
-      kind: 'b',
-      fk: bld.fk,
-      start: bld.start,
-      lot: null,
-      i: bld.i,
-      k: bld.k,
-    };
-  } else {
-    const lt = g && lotAt(g.x, g.z);
-    app.sel = isEmptyLot(lt)
-      ? lotSel(lt)
-      : {
-          kind: 'blk',
-          ...bk,
-        };
-  }
-  highlight();
-  card();
-  return;
-}
-
-export function pick(e) {
-  if (app.S.tool === 'zone') return;
-  const { bld, g } = cast(e);
-  if (app.S.tool === 'custom') {
-    customTap(bld, g);
-    return;
-  }
-  if (app.S.tool === 'inspect') {
-    if (bld) {
-      if (bld.type === 'ind')
-        app.sel =
-          app.S.scope === 'building'
-            ? {
-                kind: 'ind',
-                i: bld.i,
-                k: bld.k,
-                q: bld.q,
-              }
-            : {
-                kind: 'blk',
-                i: bld.i,
-                k: bld.k,
-              };
-      else if (app.S.scope === 'block')
-        app.sel = {
-          kind: 'blk',
-          i: bld.i,
-          k: bld.k,
-        };
-      else if (app.S.scope === 'row')
-        app.sel = {
-          kind: 'row',
-          fk: bld.fk,
-          i: bld.i,
-          k: bld.k,
-        };
-      else
-        app.sel = {
-          kind: 'b',
-          fk: bld.fk,
-          start: bld.start,
-          lot: bld.type === 'hold' || bld.type === 'exist' ? bld.lot : null,
-          i: bld.i,
-          k: bld.k,
-        };
-    } else {
-      const lt = g && lotAt(g.x, g.z);
-      if (isEmptyLot(lt)) app.sel = lotSel(lt);
-      else {
-        const bk = g && blockAt(g.x, g.z);
-        app.sel = bk
-          ? {
-              kind: 'blk',
-              ...bk,
-            }
-          : null;
-      }
-    }
-    if (app.S.isolate) {
-      app.focusNext = true;
-      rebuild();
-    } else if (ghosting() || app.lastGh) {
-      rebuild();
-    } else {
-      highlight();
-      card();
-    }
-    return;
-  }
-  if (!g) return;
-  if (app.S.tool === 'eye') {
-    const ai = app.G.ax.findIndex((v, i) => g.x >= v - 8 && g.x <= v + app.G.aw[i] + 8),
-      sj = app.G.az.findIndex((v, k) => g.z >= v - 8 && g.z <= v + app.G.sw[k] + 8),
-      near = (arr, len, v) => {
-        let bi = 0,
-          bd = 1e9;
-        arr.forEach((a, j) => {
-          const d = Math.abs(a + len / 2 - v);
-          if (d < bd) {
-            bd = d;
-            bi = j;
-          }
-        });
-        return bi;
-      };
-    if (ai >= 0) {
-      const x = app.G.ax[ai] + app.G.aw[ai] / 2,
-        k = near(app.G.bz, app.G.D, g.z);
-      app.eye = {
-        W: app.G.aw[ai],
-        L: ai > 0 ? `${ai - 1},${k},1` : null,
-        R: ai < app.G.nbx ? `${ai},${k},0` : null,
-        name: 'avenue',
-      };
-      streetView([x, g.z], [0, g.z > 0 ? -1 : 1]);
-    } else if (sj >= 0) {
-      const z = app.G.az[sj] + app.G.sw[sj] / 2,
-        i = near(app.G.bx, app.G.L, g.x);
-      app.eye = {
-        W: app.G.sw[sj],
-        L: sj > 0 ? `${i},${sj - 1},3` : null,
-        R: sj < app.G.nbz ? `${i},${sj},2` : null,
-        name: 'street',
-      };
-      streetView([g.x, z], [g.x > 0 ? -1 : 1, 0]);
-    }
-    card();
-    return;
-  }
-  if (app.S.tool === 'street') {
-    if (!g) return;
-    const { ai, sj } = nearStreet(g.x, g.z);
-    if (app.streetMode) {
-      const key = ai >= 0 ? 'a' + ai : sj >= 0 ? 's' + sj : null;
-      if (key) {
-        app.S.elev = app.S.elev || {};
-        if (app.S.elev[key] === app.streetMode) delete app.S.elev[key];
-        else app.S.elev[key] = app.streetMode;
-        rebuild();
-      }
-      return;
-    }
-    if (ai >= 0) {
-      app.S.av[ai] = app.S.av[ai] === 'w' ? 'n' : 'w';
-      rebuild();
-    } else if (sj >= 0) {
-      app.S.st[sj] = app.S.st[sj] === 'w' ? 'n' : 'w';
-      rebuild();
-    }
-    return;
-  }
-  if (app.S.tool === 'station') {
-    let bi = 0,
-      bj = 0,
-      bd = 1e9,
-      be = 1e9;
-    app.G.ax.forEach((v, i) => {
-      const d = Math.abs(v + app.G.aw[i] / 2 - g.x);
-      if (d < bd) {
-        bd = d;
-        bi = i;
-      }
-    });
-    app.G.az.forEach((v, k) => {
-      const d = Math.abs(v + app.G.sw[k] / 2 - g.z);
-      if (d < be) {
-        be = d;
-        bj = k;
-      }
-    });
-    app.S.station = [bi, bj];
-    rebuild();
-  }
-}
-
-/* ---------- panel ---------- */
 
 /* ---------- panel ---------- */
 export const SPEC = [
@@ -1723,15 +1118,6 @@ export function syncUI(skip) {
 
 export let ctr;
 
-export function setClear(o) {
-  $('clearPop').hidden = !o;
-  $('clearScrim').hidden = !o;
-  if (o) {
-    $('addPop').hidden = true;
-    setTimeout(() => $('clearPop').querySelector('[data-clear="cancel"]').focus(), 0);
-  }
-}
-
 export const RK = [
   'mN',
   'mW',
@@ -2387,115 +1773,6 @@ export function legend() {
 /* ---------- camera ---------- */
 
 export function init1() {
-  app.down = null;
-  app.painting = false;
-}
-
-export function init2() {
-  pinsEl = $('pins');
-  app.pinDrag = null;
-  pinsEl.addEventListener('pointerdown', (e) => {
-    const b = e.target.closest('.pin');
-    if (!b) return;
-    e.preventDefault();
-    e.stopPropagation();
-    app.pinDrag = {
-      kind: b.dataset.kind,
-      idx: +b.dataset.idx || 0,
-      x: e.clientX,
-      y: e.clientY,
-      moved: false,
-      el: b,
-    };
-    try {
-      b.setPointerCapture(e.pointerId);
-    } catch (x) {}
-    app.ctl.enabled = false;
-    b.classList.add('drag');
-  });
-  pinsEl.addEventListener('pointermove', (e) => {
-    const d = app.pinDrag;
-    if (!d) return;
-    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
-    d.moved = true;
-    const rc = cast(e);
-    if (!rc.g) return;
-    if (d.kind === 'station') {
-      let bi = 0,
-        bj = 0,
-        bd = 1e9,
-        be = 1e9;
-      app.G.ax.forEach((v, i) => {
-        const q = Math.abs(v + app.G.aw[i] / 2 - rc.g.x);
-        if (q < bd) {
-          bd = q;
-          bi = i;
-        }
-      });
-      app.G.az.forEach((v, k) => {
-        const q = Math.abs(v + app.G.sw[k] / 2 - rc.g.z);
-        if (q < be) {
-          be = q;
-          bj = k;
-        }
-      });
-      const cur = app.S.stations[d.idx];
-      if (cur && (cur[0] !== bi || cur[1] !== bj)) {
-        app.S.stations[d.idx] = [bi, bj];
-        if (app.S.ringFollow && app.S.centerAuto) autoZones('follow');
-        rebuild();
-      }
-    } else {
-      const nx = Math.round(rc.g.x / 10) * 10,
-        nz = Math.round(rc.g.z / 10) * 10,
-        c = centerXY();
-      if (nx !== c[0] || nz !== c[1]) {
-        app.S.center = [nx, nz];
-        app.S.centerAuto = false;
-        if (app.S.ringFollow) autoZones('follow');
-        rebuild();
-      }
-    }
-  });
-  pinsEl.addEventListener('pointerup', endPin);
-  pinsEl.addEventListener('pointercancel', endPin);
-  paintSeen = new Set();
-  app.dragB = null;
-  renderer.domElement.addEventListener('pointerdown', (e) => {
-    app.down = [e.clientX, e.clientY, performance.now()];
-    if (
-      (app.S.tool === 'custom' || app.S.tool === 'inspect') &&
-      e.button === 0 &&
-      e.isPrimary &&
-      app.sel &&
-      app.sel.kind === 'b'
-    ) {
-      const { bld, hit } = cast(e);
-      if (bld && bld.fk && bld.fk === app.sel.fk && bld.start === app.sel.start) {
-        const lt0 = hit && lotAt(hit.x, hit.z),
-          off = lt0 && lt0.fk === bld.fk ? clamp(lt0.lot - bld.start, 0, bld.n - 1) : Math.floor(bld.n / 2);
-        app.dragB = {
-          fk: bld.fk,
-          gi: bld.gi,
-          n: bld.n,
-          i: bld.i,
-          k: bld.k,
-          start: bld.start,
-          moved: false,
-          y: hit ? hit.y : 0,
-          hx: hit ? hit.x : 0,
-          hz: hit ? hit.z : 0,
-          off,
-        };
-        app.ctl.enabled = false;
-        try {
-          renderer.domElement.setPointerCapture(e.pointerId);
-        } catch (_) {}
-        renderer.domElement.style.cursor = 'grabbing';
-        $('hchip').hidden = true;
-      }
-    }
-  });
   app.foldT = 0;
   app.overPop = false;
   renderer.domElement.addEventListener('pointerover', (e) => {
@@ -2517,83 +1794,9 @@ export function init2() {
     app.overPop = false;
     $('addPop').hidden = true;
   };
-  renderer.domElement.addEventListener('pointermove', (e) => {
-    if (app.painting && e.isPrimary) (app.S.tool === 'station' ? stationAt : paintAt)(e);
-    if (app.dragB) {
-      const q = castAt(e, app.dragB.y),
-        lt = q && lotAt(q.x, q.z);
-      if (!lt || lt.fk !== app.dragB.fk) return;
-      const want = clamp(lt.lot - app.dragB.off, 0, 1e9);
-      let guard = 0;
-      while (guard++ < 40 && want !== app.dragB.start) {
-        const dir = want > app.dragB.start ? 1 : -1,
-          ng = moveBy(app.dragB, dir);
-        if (ng == null) break;
-        app.dragB.gi = ng;
-        app.dragB.start += dir;
-        app.dragB.moved = true;
-      }
-    }
-  });
-  renderer.domElement.addEventListener('dblclick', (e) => {
-    if (app.S.tool === 'eye') return;
-    const rc = cast(e),
-      p = rc.hit || (rc.g && new THREE.Vector3(rc.g.x, 0, rc.g.z));
-    if (!p) return;
-    const d = new THREE.Vector3(p.x, 0, p.z).sub(app.ctl.target);
-    d.y = 0;
-    app.ctl.target.add(d);
-    app.cam.position.add(d);
-    if (app.cam === ocam) {
-      app.cam.zoom = clamp(app.cam.zoom * 1.8, 1, 40);
-      app.cam.updateProjectionMatrix();
-    } else {
-      const v = app.cam.position.clone().sub(app.ctl.target).multiplyScalar(0.55);
-      app.cam.position.copy(app.ctl.target).add(v);
-    }
-    app.ctl.update();
-  });
-  addEventListener('pointerup', (e) => {
-    app.painting = false;
-    if (app.dragB) {
-      const m = app.dragB.moved;
-      app.dragB = null;
-      app.ctl.enabled = true;
-      renderer.domElement.style.cursor = '';
-      if (m) {
-        app.down = null;
-        save();
-        return;
-      }
-    }
-    if (!app.down) return;
-    const dx = e.clientX - app.down[0],
-      dy = e.clientY - app.down[1],
-      t = performance.now() - app.down[2];
-    app.down = null;
-    if (dx * dx + dy * dy < 49 && t < 700 && e.target === renderer.domElement) {
-      if (app.S.tool === 'zone') {
-        paintSeen.clear();
-        paintAt(e);
-        return;
-      }
-      if (app.S.tool === 'station') {
-        stationAt(e);
-        return;
-      }
-      pick(e);
-    }
-  });
-  app.featMode = false;
-  app.popFold = false;
-  app.streetMode = null;
-  app.parkMode = false;
-  app.ringWarn = null;
-  app.pendVar = null;
-  app.bypassWarn = false;
-  app.blockMode = false;
-  app.oneMode = false;
-  app.pendPlace = null;
+}
+
+export function init2() {
   renderCtrls();
   {
     const d = $('ctrls').querySelector('details[data-sec="Display"]');
@@ -2725,11 +1928,9 @@ export function init2() {
   $('camTog').onclick = () => {
     (app.cam === ocam ? $('persp') : $('view')).click();
   };
-  $('clear').onclick = () => {
-    $('clearRow').hidden = !$('clearRow').hidden;
-  };
-  $('clear2').onclick = () => setClear($('clearPop').hidden);
-  $('clearScrim').onclick = () => setClear(false);
+}
+
+export function init3() {
   $('add').onclick = () => {
     $('addPop').hidden = !$('addPop').hidden;
     $('clearPop').hidden = true;
@@ -2895,20 +2096,9 @@ export function init2() {
     syncUI();
     rebuild();
   };
-  $('eyeBtn').onclick = () => {
-    if (app.S.tool === 'eye') {
-      app.S.tool = 'inspect';
-      useCam(ocam);
-      fitView();
-    } else {
-      app.S.tool = 'eye';
-      app.eye = null;
-      app.sel = null;
-      $('addPop').hidden = true;
-    }
-    syncUI();
-    rebuild();
-  };
+}
+
+export function init4() {
   new MutationObserver(() => {
     const h = $('mbody').querySelector(':scope>h3');
     if (h) {
@@ -2931,63 +2121,7 @@ export function init2() {
   $('mzoom').onclick = () => focusSel();
 }
 
-export function init3() {
-  window.addEventListener('keydown', (e) => {
-    const t = e.target;
-    if (t && (t.isContentEditable || (/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(t.tagName) && t.tagName !== 'BUTTON')))
-      return;
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === 'Escape' && !$('clearPop').hidden) {
-      setClear(false);
-      return;
-    }
-    if (
-      (e.key === 'Escape' && !$('addPop').hidden) ||
-      (e.key === 'Escape' && ['custom', 'street', 'stn', 'zone'].includes(app.S.tool))
-    ) {
-      $('addDone').click();
-      return;
-    }
-    const k = e.key.toLowerCase(),
-      dir = {
-        arrowup: [0, 1],
-        w: [0, 1],
-        arrowdown: [0, -1],
-        s: [0, -1],
-        arrowleft: [1, 0],
-        a: [1, 0],
-        arrowright: [-1, 0],
-        d: [-1, 0],
-      }[k];
-    if (k === '+' || k === '=') {
-      zoomBy(1.2);
-      e.preventDefault();
-      return;
-    }
-    if (k === '-' || k === '_') {
-      zoomBy(1 / 1.2);
-      e.preventDefault();
-      return;
-    }
-    if (k === 'f') {
-      if ($('fit')) $('fit').click();
-      return;
-    }
-    if (!dir) return;
-    e.preventDefault();
-    const fwd = new THREE.Vector3();
-    app.cam.getWorldDirection(fwd);
-    fwd.y = 0;
-    if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1);
-    fwd.normalize();
-    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
-    const span = app.cam === ocam ? (ocam.top - ocam.bottom) / ocam.zoom : app.cam.position.distanceTo(app.ctl.target),
-      st = span * (e.shiftKey ? 0.16 : 0.06);
-    const mv = right.multiplyScalar(dir[0] * st).add(fwd.multiplyScalar(dir[1] * st));
-    app.cam.position.add(mv);
-    app.ctl.target.add(mv);
-    app.ctl.update();
-  });
+export function init5() {
   document.querySelectorAll('[data-rt]').forEach((b) => {
     b.addEventListener('pointerenter', (e) => {
       if (e.pointerType === 'mouse' && b.getAttribute('aria-pressed') === 'true' && app.popFold) {
@@ -3019,47 +2153,9 @@ export function init3() {
     const h = document.body.classList.toggle('nomods');
     $('hideBtn').setAttribute('aria-pressed', h);
   };
-  $('clearPop').onclick = (e) => {
-    if (e.target.closest('[data-clear]')) {
-      setClear(false);
-      $('clearRow').onclick(e);
-    }
-  };
-  $('clearRow').onclick = (e) => {
-    const b = e.target.closest('[data-clear]');
-    if (!b) return;
-    $('clearRow').hidden = true;
-    if (b.dataset.clear === 'cancel') return;
-    if (b.dataset.clear === 'canvas') {
-      app.S.secX = 1;
-      app.S.secZ = 1;
-      app.S.stations = null;
-      app.S.station = null;
-      app.S.center = null;
-      app.S.centerAuto = true;
-      app.S.av = null;
-      app.S.st = null;
-      app.S.zones = Array(9).fill('blank');
-      app.S.areas = [];
-      app.S.groups = {};
-      app.S.bo = {};
-      app.S.sf = {};
-      app.sel = null;
-      syncUI();
-      rebuild();
-      setTimeout(fitView, 60);
-      return;
-    }
-    app.S.zones = app.S.zones.map(() => 'blank');
-    app.S.areas = [];
-    app.S.elev = {};
-    app.S.groups = {};
-    app.S.bo = {};
-    app.S.sf = {};
-    app.sel = null;
-    syncUI();
-    rebuild();
-  };
+}
+
+export function init6() {
   $('fit').onclick = () => {
     if (app.S.tool === 'eye') {
       app.S.tool = 'inspect';
@@ -3075,11 +2171,7 @@ export function init3() {
   };
 }
 
-export function init4() {
-  app.eye = null;
-}
-
-export function init5() {
+export function init7() {
   readColors();
   syncUI();
   build();
@@ -3088,7 +2180,7 @@ export function init5() {
   fitView();
 }
 
-export function init6() {
+export function init8() {
   /* test hook: read-only views for automated tests. Changes nothing. */
   window.__hub = {
     get S() {
