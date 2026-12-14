@@ -128,8 +128,6 @@ test('Ring rules: one row per ring and one column per rule, like the attribute t
     'minWallR',
     'capN',
     'capW',
-    'slopeN',
-    'slopeW',
     'stepMinR',
     'rearR',
     'rearFromR',
@@ -142,6 +140,12 @@ test('Ring rules: one row per ring and one column per rule, like the attribute t
         .locator('input')
         .evaluateAll((es) => es.map((e) => e.dataset.d + e.dataset.r)),
     ).toEqual(order.map((k) => k + r));
+  // the slope is not an input: twice the multiple, read only, following the multiple as it is typed
+  await expect(page.locator('#rtb2 output')).toHaveText(['3', '3', '2.5', '2.5', '2', '2']);
+  await page.fill('#rtb2 [data-d="mW"][data-r="1"]', '1.6');
+  await expect(page.locator('#rtb2 output[data-sl="w"][data-r="1"]')).toHaveText('3.2');
+  await expect(page.locator('#ringSvg svg').nth(3)).toContainText('slope 3.2:1');
+  await page.fill('#rtb2 [data-d="mW"][data-r="1"]', '1.25');
   // whole-board values sit under the table
   await expect(page.locator('#rglob [data-d]')).toHaveCount(5);
   await expect(page.locator('#rglob label')).toHaveText([
@@ -662,38 +666,24 @@ test('the ring defaults are the table of 2026-12-13, older saves on the old defa
   const rules = () =>
     hub(page, () => {
       const S = __hub.S;
-      return [
-        S.minLotSF,
-        S.lotsMax,
-        S.mN,
-        S.mW,
-        S.minWallR,
-        S.capN,
-        S.capW,
-        S.slopeN,
-        S.slopeW,
-        S.stepMinR,
-        S.rearR,
-        S.rearFromR,
-        S.comFl,
-      ];
+      return [S.minLotSF, S.lotsMax, S.mN, S.mW, S.minWallR, S.capN, S.capW, S.stepMinR, S.rearR, S.rearFromR, S.comFl];
     });
   const table = [
     [6000, 4000, 2000],
     [6, 4, 3],
     [1.5, 1.25, 1],
-    [1.75, 1.25, 1],
+    [1.5, 1.25, 1],
     [60, 45, 30],
     [200, 150, 100],
     [250, 200, 125],
-    [4, 3, 2],
-    [5, 4, 2.5],
     [10, 10, 10],
     [30, 30, 30],
     [1, 1, 1],
     [3, 2, 0],
   ];
   expect(await rules()).toEqual(table);
+  // the slopes follow the multiples, twice each
+  expect(await hub(page, () => __hub.B.filter((b) => b.swA).every((b) => b.slope === 2 * b.m))).toBe(true);
   // an older save: the old defaults, one value typed by hand, and no marker
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('hub-massing-lab-v2'));
@@ -705,7 +695,110 @@ test('the ring defaults are the table of 2026-12-13, older saves on the old defa
   await open(page, { keepStorage: true });
   const r = await rules();
   expect(r[2]).toEqual([1.5, 1.25, 1.1]); // the typed value stays
-  expect([r[3], r[4], r[12]]).toEqual([table[3], table[4], table[12]]);
+  expect([r[3], r[4], r[10]]).toEqual([table[3], table[4], table[10]]);
+  // a save from the table of 2026-12-13: Ring 1's wide multiple was 1.75. Typed values stay.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('hub-massing-lab-v2'));
+    Object.assign(s, { mW: [1.75, 1.3, 1], rulesV: 1 });
+    localStorage.setItem('hub-massing-lab-v2', JSON.stringify(s));
+  });
+  await page.reload();
+  await open(page, { keepStorage: true });
+  expect((await rules())[3]).toEqual([1.5, 1.3, 1]);
+});
+
+test('a tower building shows the box its tower may fill above the envelope, framed in the view', async ({ page }) => {
+  await open(page);
+  const t = await hub(page, () => {
+    const b = __hub.B.find((b) => b.tH > 0 && b.H < b.lim - 20 && !b.endA && !b.endB);
+    return { i: b.i, k: b.k, fk: b.fk, start: b.start };
+  });
+  // tap the tower's roof: the tallest roof on its block may be another building, so tap this one
+  const p = await hub(
+    page,
+    (t) => {
+      const b = __hub.B.find((b) => b.fk === t.fk && b.start === t.start),
+        w = b.wb[b.wb.length - 1];
+      return __hub.screen((w[0] + w[1]) / 2, w[3], (w[4] + w[5]) / 2);
+    },
+    t,
+  );
+  await page.mouse.click(p.x, p.y);
+  await settle(page);
+  expect(await hub(page, () => [__hub.sel.fk, __hub.sel.start])).toEqual([t.fk, t.start]);
+  const b = await hub(
+    page,
+    (t) => {
+      const b = __hub.B.find((b) => b.fk === t.fk && b.start === t.start);
+      return { top: Math.max(b.lim, b.H) + b.tH, fl: __hub.S.towerFl };
+    },
+    t,
+  );
+  const f = (n) => Math.round(n).toLocaleString('en-US');
+  const lab = page.locator('#labels .lbl.pts', { hasText: 'Tower:' });
+  expect(await lab.innerText()).toBe(`Tower: ${b.fl} floors over the building\n= ${f(b.top)} ft at most`);
+  // the box's top is in the view
+  const top = await hub(
+    page,
+    (t) => {
+      const b = __hub.B.find((b) => b.fk === t.fk && b.start === t.start),
+        w = b.boxes.find((q) => q.kind === 'tower'),
+        P = b.face.pt((w.a0 + w.a1) / 2, (w.v0 + w.v1) / 2);
+      return __hub.screen(P[0], Math.max(b.lim, b.H) + b.tH, P[1]);
+    },
+    t,
+  );
+  expect(top.y).toBeGreaterThan(0);
+});
+
+test('Ring rules side view: the same building across the street, the setback line a V from its centerline', async ({
+  page,
+}) => {
+  await open(page);
+  await page.click('#ringBtn');
+  await page.click('#rview [data-rv="side"]');
+  const read = () =>
+    page.locator('#ringSvg svg').evaluateAll((ss) =>
+      ss.map((s) => {
+        const t = [...s.querySelectorAll('text')].map((x) => x.textContent.replace(/\s+/g, ' '));
+        return [/street$/, /^wall /, /×|fixed/, /ft back$/, /^slope /].map((re) => t.find((x) => re.test(x)));
+      }),
+    );
+  // narrow streets are the narrow width, 60 ft. Sunset Park's wide streets are 80 ft.
+  expect(await read()).toEqual([
+    ['60 ft street', 'wall 90', '1.5 × 60 ft', '36.7 ft back', 'slope 3:1'],
+    ['80 ft street', 'wall 120', '1.5 × 80 ft', '43.3 ft back', 'slope 3:1'],
+    ['60 ft street', 'wall 75', '1.25 × 60 ft', '30 ft back', 'slope 2.5:1'],
+    ['80 ft street', 'wall 100', '1.25 × 80 ft', '40 ft back', 'slope 2.5:1'],
+    ['60 ft street', 'wall 60', '1 × 60 ft', '20 ft back', 'slope 2:1'],
+    ['80 ft street', 'wall 80', '1 × 80 ft', '22.5 ft back', 'slope 2:1'],
+  ]);
+  // one scale: every panel is the same width
+  const vb = await page.locator('#ringSvg svg').evaluateAll((ss) => ss.map((s) => s.viewBox.baseVal.width));
+  expect(new Set(vb).size).toBe(1);
+  // the setback lines start at the street's centerline at the ground, and the 6 ft person stands on the sidewalk
+  const v = await page
+    .locator('#ringSvg svg')
+    .first()
+    .evaluate((s) => {
+      const red = [...s.querySelectorAll('line.vl')].map((l) => [+l.getAttribute('x1'), +l.getAttribute('y1')]);
+      return { starts: red, person: !!s.querySelector('title') && s.querySelector('title').textContent };
+    });
+  expect(v.starts).toHaveLength(2);
+  expect(v.starts[0]).toEqual(v.starts[1]);
+  expect(v.person).toBe('A 6 ft person');
+  // with 100 ft wide streets, as in St. George, the wide panels match the brief's numbers
+  await page.click('#ringX');
+  await page.click('[data-tab="streets"]');
+  await page.locator('#n-avenue').fill('100');
+  await page.locator('#n-avenue').dispatchEvent('change');
+  await settle(page);
+  await page.click('#ringBtn');
+  expect((await read()).filter((_, j) => j % 2).map((q) => q.slice(0, 2).concat(q[3]))).toEqual([
+    ['100 ft street', 'wall 150', '33.3 ft back'],
+    ['100 ft street', 'wall 125', '30 ft back'],
+    ['100 ft street', 'wall 100', '12.5 ft back'],
+  ]);
 });
 
 test('every row builds one street wall, or each building its own with the switch', async ({ page }) => {

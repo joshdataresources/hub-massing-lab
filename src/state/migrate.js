@@ -8,6 +8,14 @@ const OLD_RULES = {
   minWallR: [45, 45, 45],
   comFl: [3, 1, 0],
 };
+// The wide multiples from 2026-12-13 until they matched the narrow ones (rulesV 1).
+const RULES_V1 = { mW: [1.75, 1.25, 1] };
+
+/** In each ring, a value still on the old default moves to the new default. A value someone typed stays. */
+const toDefaults = (old) => {
+  for (const [k, o] of Object.entries(old))
+    if (Array.isArray(app.S[k])) app.S[k] = app.S[k].map((v, r) => (v === o[r] ? DEF[k][r] : v));
+};
 
 /**
  * Older saves set the floors that fill the whole lot as 'g' (ground floor) or 'c' (commercial floors).
@@ -36,14 +44,14 @@ export function init() {
   }
   // Layered became the default setback with points. Saves from before then carried Ignore, the old
   // default, so they move to Layered once. A save made since keeps whatever was picked.
-  // The ring defaults changed on 2026-12-13. In saves from before then, a value still on the old
-  // default moves to the new one. A value someone typed stays.
+  // The ring defaults changed on 2026-12-13, and the wide multiples again since. In older saves a
+  // value still on an old default moves to the new one. A value someone typed stays. The setback slopes
+  // are no longer saved: they follow the multiples.
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (raw && !('ptsSetbackV' in raw)) app.S.ptsSetback = 'layered';
-    if (raw && !('rulesV' in raw))
-      for (const [k, old] of Object.entries(OLD_RULES))
-        if (Array.isArray(app.S[k])) app.S[k] = app.S[k].map((v, r) => (v === old[r] ? DEF[k][r] : v));
+    if (raw && !('rulesV' in raw)) toDefaults(OLD_RULES);
+    else if (raw && raw.rulesV < 2) toDefaults(RULES_V1);
   } catch (e) {}
   // Walking speed is fixed at 3 mph. Older saves may have another speed.
   app.S.walk = 3;

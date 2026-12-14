@@ -7,7 +7,7 @@ import { interXY } from '../layout/hub.js';
 import { gbox } from './accum.js';
 import { size } from './cameras.js';
 import { clearGroup, geom, lineSeg } from './geometry.js';
-import { highlight } from './highlight.js';
+import { highlight, towerTop } from './highlight.js';
 import { C, floorTex } from './materials.js';
 import { renderDims, renderTags } from './overlays.js';
 import { ocam, renderer, scene, sun } from './renderer.js';
@@ -379,7 +379,8 @@ export function focusSel() {
     }
   // Inspect on one new building: a three-quarter view from its street, with room for the dimensions
   const one = app.S.tool === 'inspect' && app.sel.kind === 'b' && L[0].face && L[0].swA != null,
-    top = one ? Math.max(a[3], L[0].lim + 40) : a[3];
+    // room for the envelope, and for a tower's box above it
+    top = one ? Math.max(a[3], L[0].lim + 40, L[0].tH > 0 ? towerTop(L[0]) + 40 : 0) : a[3];
   const c = new THREE.Vector3((a[0] + a[1]) / 2, one ? top / 2.4 : a[3] / 3, (a[4] + a[5]) / 2),
     d = c.clone().sub(app.ctl.target);
   app.ctl.target.add(d);

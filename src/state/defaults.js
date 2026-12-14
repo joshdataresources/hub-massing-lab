@@ -32,9 +32,10 @@ export const DEF = {
   // walking speed in mph, fixed: turns the 5, 10 and 20 minute rings into distance along the streets
   walk: 3,
   swMode: 'mult',
-  // Ring rules from your table of 2026-12-13. migrate.js moves older saves still on the old defaults.
+  // Street wall multiples, the same on narrow and wide streets. The setback slope is twice the multiple
+  // (rules/massing.js slopeOf). migrate.js moves older saves still on the old defaults.
   mN: [1.5, 1.25, 1],
-  mW: [1.75, 1.25, 1],
+  mW: [1.5, 1.25, 1],
   // 'row': every new building on a frontage builds its street wall to one height. 'building': each its own.
   swAlign: 'row',
   swFN: [120, 90, 60],
@@ -43,8 +44,9 @@ export const DEF = {
   ptsSetback: 'layered',
   // marks a save made since Layered became the default (see migrate.js)
   ptsSetbackV: 1,
-  // marks a save made since the ring defaults of 2026-12-13 (see migrate.js)
-  rulesV: 1,
+  // the ring defaults' version in a save (see migrate.js): 1 the table of 2026-12-13, 2 the wide
+  // multiples matching the narrow ones
+  rulesV: 2,
   cornerUp: 20,
   addType: 'mixed',
   elev: {},
@@ -81,8 +83,6 @@ export const DEF = {
   rearFromR: [1, 1, 1],
   capN: [200, 150, 100],
   capW: [250, 200, 125],
-  slopeN: [4, 3, 2],
-  slopeW: [5, 4, 2.5],
   slopeFrom: 'built',
   cornerRear: 'std',
   ringView: 'side',

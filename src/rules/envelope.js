@@ -1,5 +1,6 @@
 /* Pure: every input is passed in. cfg is the board settings (app.S or a draft of it). */
 import { floorsFor, sumH } from './floors.js';
+import { slopeOf } from './massing.js';
 import { clamp } from '../util.js';
 
 export function prof(cfg, r, wide) {
@@ -7,7 +8,7 @@ export function prof(cfg, r, wide) {
     W = wide ? Math.max(cfg.avenue, 75) : cfg.street,
     swA = cfg.swMode === 'fixed' ? (wide ? cfg.swFW : cfg.swFN)[r] : clamp(W, 60, 100) * m;
   const cap = (wide ? cfg.capW : cfg.capN)[r],
-    sl = Math.max(0.1, (wide ? cfg.slopeW : cfg.slopeN)[r]),
+    sl = Math.max(0.1, slopeOf(cfg, r, wide)),
     swMax = Math.min(swA, cap),
     mw = Math.min(cfg.minWallR[r], swMax),
     Ld = cfg.lotD,
@@ -80,6 +81,7 @@ export function prof(cfg, r, wide) {
     r,
     wide,
     W,
+    m,
     swA,
     swMax,
     mw,

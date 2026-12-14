@@ -2,6 +2,13 @@
 import { floorsFor, sumH } from './floors.js';
 import { clamp } from '../util.js';
 
+/**
+ * The setback slope, ft up per ft back: twice the street wall multiple. The line runs from the street's
+ * centerline at the ground through the top of the wall, a multiple of the street width high, half the
+ * width away.
+ */
+export const slopeOf = (cfg, r, wide) => 2 * (wide ? cfg.mW : cfg.mN)[r];
+
 /** The street wall a building may build: swA the allowed height, mw the ring's minimum wall, m the multiple. */
 export function wallOf(cfg, b) {
   const r = b.r,
@@ -40,7 +47,7 @@ export function massing(cfg, b) {
     w = b.u1 - b.u0,
     area = w * Ld;
   const cap = (b.wide ? cfg.capW : cfg.capN)[r],
-    slope = Math.max(0.1, (b.wide ? cfg.slopeW : cfg.slopeN)[r]),
+    slope = Math.max(0.1, slopeOf(cfg, r, b.wide)),
     stp = cfg.stepMinR[r];
   const small = cfg.minAreaUp > 0 && area < cfg.minAreaUp,
     pts = b.pts && !small,

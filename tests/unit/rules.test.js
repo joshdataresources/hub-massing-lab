@@ -4,13 +4,14 @@
 import { describe, test, expect } from 'vitest';
 import { original } from './oracle.js';
 import { floorsFor, sumH } from '../../src/rules/floors.js';
-import { alignRow, massing, wallOf } from '../../src/rules/massing.js';
+import { alignRow, massing, slopeOf, wallOf } from '../../src/rules/massing.js';
 import { prof } from '../../src/rules/envelope.js';
 import { lotsFor, defSizes, defType } from '../../src/rules/lots.js';
 import { areaSnap } from '../../src/rules/areas.js';
 import { pickSF } from '../../src/rules/storefronts.js';
 import { hash } from '../../src/rules/random.js';
 import { fullLotFloors } from '../../src/state/migrate.js';
+import { DEF } from '../../src/state/defaults.js';
 
 // Settings variants. Values come from the app's own options (DEF and the controls' ranges), not new numbers.
 const VARIANTS = {
@@ -25,15 +26,20 @@ const VARIANTS = {
   noPoints: { pts: 0 },
   stGeorge: { lotW: 31, avenue: 100, street: 60 },
   seed7: { seed: 7 },
-  // Gentle slopes push setbacks deep enough to trigger the floor cut-back path.
-  gentleSlopes: { slopeN: [1, 1, 1], slopeW: [1, 1, 1], stepMinR: [20, 20, 20] },
+  // Gentle slopes push setbacks deep enough to trigger the floor cut-back path. The slope is twice the
+  // multiple, so low multiples make them.
+  gentleSlopes: { mN: [0.5, 0.5, 0.5], mW: [0.5, 0.5, 0.5], stepMinR: [20, 20, 20] },
 };
 const pairs = (fn) => Object.entries(VARIANTS).map(([name, o]) => [name, o, fn]);
 // The original sets the floors that fill the whole lot as 'g' or 'c'. The new code takes a floor number,
 // converted the same way old saves are: 'g' is 1, 'c' is the ring's commercial floors.
+// The original reads its slopes from settings. Now the slope is always twice the multiple, so the
+// original gets slopes set that way: the same rule in both.
 const run = (overrides) => {
-  const o = original(overrides),
-    cfg = JSON.parse(JSON.stringify(o.S));
+  const o = original(overrides);
+  o.S.slopeN = o.S.mN.map((m) => 2 * m);
+  o.S.slopeW = o.S.mW.map((m) => 2 * m);
+  const cfg = JSON.parse(JSON.stringify(o.S));
   cfg.rearFromR = cfg.rearFromR.map((v, r) => fullLotFloors(v, cfg.comFl[r]));
   return { o, cfg };
 };
@@ -102,11 +108,13 @@ describe('massing', () => {
     test(name, () => {
       const { o, cfg } = run(ov);
       const summary = [];
+      let cuts = 0;
       for (const b of buildings()) {
         const mine = { ...b },
           theirs = { ...b };
         massing(cfg, mine);
         o.massing(theirs);
+        if (mine.cut) cuts++;
         // d2, the setback above the cap, is new. With the default points setback (Ignore) it is d.
         expect(mine.d2).toBe(mine.d);
         delete mine.d2;
@@ -133,6 +141,8 @@ describe('massing', () => {
           mine.gfa,
         ]);
       }
+      // the gentle slopes reach the path that cuts floors back to fit behind the slope
+      if (name === 'gentleSlopes') expect(cuts).toBeGreaterThan(0);
       expect(summary).toMatchSnapshot();
     });
   }
@@ -316,7 +326,9 @@ describe('prof (Ring rules sections)', () => {
         for (const wide of [false, true]) {
           const got = prof(cfg, r, wide),
             theirs = o.prof(r, wide);
-          const data = JSON.parse(JSON.stringify(got));
+          // m, the street wall multiple, is new: the side view labels the wall with it
+          const { m, ...data } = JSON.parse(JSON.stringify(got));
+          expect(m).toBe(wide ? cfg.mW[r] : cfg.mN[r]);
           expect(data).toEqual(JSON.parse(JSON.stringify(theirs)));
           // prof also returns two helpers, vAt and env: compare them on sample heights
           const fns = Object.keys(got)
@@ -340,6 +352,49 @@ describe('prof (Ring rules sections)', () => {
       expect(out).toMatchSnapshot();
     });
   }
+});
+
+describe('the setback slope follows the street wall multiple', () => {
+  test('the slope is twice the multiple, on every ring and street', () => {
+    const cfg = { ...DEF, mN: [1.5, 1.25, 1], mW: [2, 1.1, 0.75] };
+    for (const r of [0, 1, 2]) {
+      expect(slopeOf(cfg, r, false)).toBe(2 * cfg.mN[r]);
+      expect(slopeOf(cfg, r, true)).toBe(2 * cfg.mW[r]);
+    }
+  });
+  test('the line runs from the street centerline at the ground through the wall top', () => {
+    for (const W of [60, 80, 100])
+      for (const r of [0, 1, 2]) {
+        const q = prof({ ...DEF, street: W, avenue: W }, r, false);
+        expect(q.swA / (W / 2)).toBeCloseTo(q.sl, 9);
+      }
+  });
+  test('the defaults on a 60 ft and a 100 ft street: wall, and how far behind it the line reaches the cap', () => {
+    // ring, street: wall height, ft behind the wall at the cap, the cap. From the Ring rules brief of 2026-12-13.
+    const want = [
+      [0, false, 90, 36.7, 200],
+      [0, true, 150, 33.3, 250],
+      [1, false, 75, 30, 150],
+      [1, true, 125, 30, 200],
+      [2, false, 60, 20, 100],
+      [2, true, 100, 12.5, 125],
+    ];
+    const cfg = { ...DEF, street: 60, avenue: 100 };
+    for (const [r, wide, wall, back, cap] of want) {
+      const q = prof(cfg, r, wide);
+      expect(q.W).toBe(wide ? 100 : 60);
+      expect(q.swMax).toBeCloseTo(wall, 9);
+      expect(q.cap).toBe(cap);
+      expect((q.cap - q.swMax) / q.sl).toBeCloseTo(back, 1);
+    }
+  });
+  test('the narrow section uses the narrow street width, the wide one the wide width', () => {
+    const cfg = { ...DEF, street: 60, avenue: 80 };
+    for (const r of [0, 1, 2]) {
+      expect(prof(cfg, r, false).W).toBe(60);
+      expect(prof(cfg, r, true).W).toBe(80);
+    }
+  });
 });
 
 describe('lots', () => {

@@ -2,6 +2,7 @@ import { app } from '../app.js';
 import { rebuild } from '../scene/build.js';
 import { highlight } from '../scene/highlight.js';
 import { SF } from '../state/catalog.js';
+import { slopeOf } from '../rules/massing.js';
 import { SITES } from '../state/defaults.js';
 import { save } from '../state/save.js';
 import { card } from './building-card.js';
@@ -122,7 +123,7 @@ export function ringDer() {
     );
   rows.push(
     ['Cap, narrow / wide', (r) => `${app.S.capN[r]} / ${app.S.capW[r]}`],
-    ['Slope, narrow / wide', (r) => `${app.S.slopeN[r]} / ${app.S.slopeW[r]}`],
+    ['Slope, narrow / wide', (r) => `${+slopeOf(app.S, r, false).toFixed(2)} / ${+slopeOf(app.S, r, true).toFixed(2)}`],
   );
   $('rtd').innerHTML = rows
     .map(([l, f]) => `<tr class="der"><td>${l}</td>${[0, 1, 2].map((r) => `<td>${f(r)}</td>`).join('')}</tr>`)

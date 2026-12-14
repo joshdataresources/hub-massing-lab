@@ -187,6 +187,18 @@
   width: 58px;
   padding: 0 6px;
 }
+/* the slope follows the multiples: read only, set like the inputs' numbers */
+.rt.rt2 td.ro output {
+  display: block;
+  min-width: 58px;
+  padding: 0 7px;
+  font:
+    600 13px/32px Inter,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--mute);
+}
 .rt.rt2 tbody tr + tr td {
   border-top: 1px solid var(--hair);
 }
