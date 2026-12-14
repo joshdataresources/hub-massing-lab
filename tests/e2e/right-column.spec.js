@@ -121,16 +121,74 @@ for (const tab of ['board', 'streets', 'massing', 'uses']) {
   });
 }
 
-test('building selected: card replaces settings, Display stays at the bottom', async ({ page }) => {
-  await open(page);
+// Places a building with the Building tool on block 4, 4. It stays selected.
+async function placeBuilding(page) {
   await page.click('[data-rt="one"]');
   await settle(page);
   const b = await hub(page, () => ({ bx: __hub.G.bx[4], bz: __hub.G.bz[4], D: __hub.G.D, Ld: __hub.S.lotD }));
   const p = await hub(page, ([x, z]) => __hub.screen(x, 1, z), [b.bx + b.Ld / 2, b.bz + b.D / 4]);
   await page.mouse.click(p.x, p.y);
   await settle(page);
+  return b;
+}
+
+// Inspects the tallest building on block 4, 4, which zooms to it.
+async function inspectBuilding(page) {
+  const p = await hub(page, () => {
+    let best = null;
+    for (const b of __hub.B)
+      if (b.i === 4 && b.k === 4 && b.fk) for (const w of b.wb || []) if (!best || w[3] > best[3]) best = w;
+    return __hub.screen((best[0] + best[1]) / 2, best[3], (best[4] + best[5]) / 2);
+  });
+  await page.mouse.click(p.x, p.y);
+  await settle(page);
+  await expect(page.locator('#mini')).toBeVisible();
+}
+
+test('Inspect on a desktop: the card docks left by the rail, settings and Display stay right', async ({ page }) => {
+  await open(page);
+  await inspectBuilding(page);
+  await expect(page.locator('#rulesMod')).toBeVisible();
+  const rail = await page.locator('.rail').boundingBox(),
+    mini = await page.locator('#mini').boundingBox(),
+    disp = await page.locator('#dispMod').boundingBox(),
+    mods = await page.locator('#mods').boundingBox();
+  expect(Math.abs(mini.x - (rail.x + rail.width + 12))).toBeLessThan(1);
+  expect(Math.abs(mini.y - rail.y)).toBeLessThan(1);
+  expect(mini.width).toBe(360);
+  expect(mini.y + mini.height).toBeLessThanOrEqual(rail.y + rail.height + 0.5);
+  expect(Math.abs(disp.y + disp.height - (mods.y + mods.height))).toBeLessThan(1);
+  // every dimension label clears the card and the right column
+  const lab = await page.evaluate(() =>
+    [...document.querySelectorAll('#labels .lbl')]
+      .filter((e) => !e.hidden && e.offsetWidth)
+      .map((e) => e.getBoundingClientRect())
+      .map((r) => [r.left, r.right]),
+  );
+  expect(lab.length).toBeGreaterThan(3);
+  for (const [l, r] of lab) {
+    expect(l).toBeGreaterThan(mini.x + mini.width);
+    expect(r).toBeLessThan(mods.x);
+  }
+  await parkPointer(page);
+  await settle(page);
+  await expect(page).toHaveScreenshot('building-docked.png');
+  // closing the card leaves the board where it is on screen
+  const at = () => hub(page, () => __hub.screen(__hub.G.bx[4], 0, __hub.G.bz[4]));
+  const p0 = await at();
+  await page.click('#mclose');
+  await settle(page);
+  await expect(page.locator('#mini')).toBeHidden();
+  const p1 = await at();
+  expect(Math.hypot(p1.x - p0.x, p1.y - p0.y)).toBeLessThan(0.5);
+});
+
+test("Building tool: the card takes the settings' place, Display stays at the bottom", async ({ page }) => {
+  await open(page);
+  await placeBuilding(page);
   await expect(page.locator('#mini')).toBeVisible();
   await expect(page.locator('#rulesMod')).toBeHidden();
+  await expect(page.locator('body')).not.toHaveClass(/docked/);
   const disp = await page.locator('#dispMod').boundingBox();
   const mods = await page.locator('#mods').boundingBox();
   expect(Math.abs(disp.y + disp.height - (mods.y + mods.height))).toBeLessThan(1);
@@ -138,3 +196,23 @@ test('building selected: card replaces settings, Display stays at the bottom', a
   await settle(page);
   await expect(page.locator('#mods')).toHaveScreenshot('building-card.png');
 });
+
+for (const [name, opts] of [
+  ['an iPad', { viewport: { width: 1366, height: 1024 }, hasTouch: true }],
+  ['a desktop window under 1360 px', { viewport: { width: 1280, height: 800 } }],
+])
+  test.describe(name, () => {
+    test.use(opts);
+    test(`Inspect on ${name}: the card takes the settings' place in the right column`, async ({ page }) => {
+      await open(page);
+      await inspectBuilding(page);
+      await expect(page.locator('#rulesMod')).toBeHidden();
+      await expect(page.locator('body')).not.toHaveClass(/docked/);
+      await expect(page.locator('#mclose')).toHaveAttribute('aria-label', 'Back to rules');
+      const mini = await page.locator('#mini').boundingBox(),
+        disp = await page.locator('#dispMod').boundingBox(),
+        mods = await page.locator('#mods').boundingBox();
+      expect(Math.abs(mini.x - mods.x)).toBeLessThan(1);
+      expect(Math.abs(disp.y + disp.height - (mods.y + mods.height))).toBeLessThan(1);
+    });
+  });

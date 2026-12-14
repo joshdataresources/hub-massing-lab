@@ -120,6 +120,32 @@
     scrollbar-width: thin;
   }
 }
+/* Desktop: the selection panel docks on the left by the tool rail, Ring rules and Display stay on the
+   right (src/ui/dock.js sets .docked). The panel fits its content and scrolls inside itself. */
+.docked .mods > #mini.mod:not([hidden]) {
+  position: fixed;
+  left: calc(max(12px, env(safe-area-inset-left, 0px)) + 92px);
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  width: 360px;
+  max-height: calc(100vh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+.docked #mini .mhead-back {
+  padding-left: 16px;
+}
+.docked #mclose {
+  order: 1;
+  margin-left: auto;
+}
+.docked .legend {
+  left: 476px !important;
+}
+.docked .attrdock {
+  left: 476px;
+}
+/* the tool menus open over the docked panel */
+.docked .addpop {
+  z-index: 7;
+}
 .addpop,
 .clearpop {
   left: calc(max(12px, env(safe-area-inset-left, 0px)) + 88px) !important;

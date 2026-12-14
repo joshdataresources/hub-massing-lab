@@ -440,16 +440,27 @@ test('points setback: Single, Layered and Ignore place the floors above the cap'
   await expect(page).toHaveScreenshot('points-layered.png');
 });
 
-test('selected building panel: back arrow and the title Building, no zoom button', async ({ page }) => {
+test('selected building panel: docked on the left, the title Building, a close button, no zoom button', async ({
+  page,
+}) => {
   await open(page);
   await tapRoof(page, 4, 4);
   await expect(page.locator('#mtitle')).toHaveText('Building');
   await expect(page.locator('#mzoom')).toHaveCount(0);
-  await expect(page.locator('#mclose')).toHaveAttribute('aria-label', 'Back to rules');
-  // the back arrow sits left of the title
+  // the rules stay in view on the right, so the card closes rather than going back to them
+  await expect(page.locator('#rulesMod')).toBeVisible();
+  await expect(page.locator('#mclose')).toHaveAttribute('aria-label', 'Close');
   const a = await page.locator('#mclose').boundingBox(),
-    t = await page.locator('#mtitle').boundingBox();
-  expect(a.x).toBeLessThan(t.x);
+    t = await page.locator('#mtitle').boundingBox(),
+    m = await page.locator('#mini').boundingBox();
+  expect(a.x).toBeGreaterThan(t.x);
+  expect(m.x + m.width - (a.x + a.width)).toBeLessThan(16);
+  // the zoom centers the building between the docked card and the right column
+  const c = await hub(page, () => {
+    const t = __hub.app.ctl.target;
+    return __hub.screen(t.x, t.y, t.z);
+  });
+  expect(Math.abs(c.x - (m.x + m.width + 12 + (1440 - 384)) / 2)).toBeLessThan(1);
   await page.click('#mclose');
   await expect(page.locator('#mini')).toBeHidden();
   await expect(page.locator('#rulesMod')).toBeVisible();

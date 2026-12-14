@@ -5,7 +5,7 @@ import { layout, waterSides, WATER_REACH } from '../layout/grid.js';
 import { blockHasEmpty, emptyBlock } from '../layout/groups.js';
 import { interXY } from '../layout/hub.js';
 import { gbox } from './accum.js';
-import { size } from './cameras.js';
+import { roomFactor, size } from './cameras.js';
 import { clearGroup, geom, lineSeg } from './geometry.js';
 import { highlight, towerTop } from './highlight.js';
 import { C, floorTex } from './materials.js';
@@ -387,7 +387,8 @@ export function focusSel() {
   app.cam.position.add(d);
   if (one) faceView(L[0].face);
   // the selection fills the same share of the view in both cameras: about ext × 1.6 ft of height
-  const ext = one ? top * 0.82 : Math.max(a[1] - a[0], a[5] - a[4], a[3]) * 1.4;
+  // and a little more when the docked panel narrows the view
+  const ext = (one ? top * 0.82 : Math.max(a[1] - a[0], a[5] - a[4], a[3]) * 1.4) * roomFactor();
   if (app.cam === ocam) {
     app.cam.zoom = clamp((ocam.top - ocam.bottom) / ext / 1.6, 1, 40);
     app.cam.updateProjectionMatrix();
@@ -401,8 +402,9 @@ export function focusSel() {
     }
   }
   app.ctl.update();
-  // the dimensions pick their sides from the new view
+  // the dimensions pick their sides from the new view, and the view makes room for them once they are drawn
   if (one) highlight();
+  app.fitNext = 2;
 }
 
 /**

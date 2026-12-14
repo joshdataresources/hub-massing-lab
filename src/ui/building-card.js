@@ -8,6 +8,7 @@ import { save } from '../state/save.js';
 import { selList } from '../state/selection.js';
 import { buildOnLot } from '../tools/building.js';
 import { $, clamp, fmt } from '../util.js';
+import { dock } from './dock.js';
 
 export const blockName = (i, k) => `Block ${i + 1} across, ${k + 1} down`;
 
@@ -95,6 +96,7 @@ export function sectionHTML(W, Lt, Rt) {
 export function card() {
   const toMini = !!app.sel && (app.S.tool === 'inspect' || app.S.tool === 'custom');
   $('mini').hidden = !toMini;
+  dock();
   $('card').hidden = toMini || ['inspect', 'custom', 'view'].includes(app.S.tool);
   const el = toMini ? $('mbody') : $('card');
   if (app.sel && app.sel.kind === 'station') {

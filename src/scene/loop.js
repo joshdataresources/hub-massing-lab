@@ -2,6 +2,7 @@ import THREE from '../three-global.js';
 import { app } from '../app.js';
 import { centerXY, interXY } from '../layout/hub.js';
 import { tickBackground } from './background.js';
+import { fitLabels } from './cameras.js';
 import { computeAnchor, selRect } from './highlight.js';
 import { ocam, renderer, scene } from './renderer.js';
 import { pinsEl, renderPins } from '../tools/station.js';
@@ -79,8 +80,9 @@ export function init() {
         });
       }
       {
-        const mh = $('mini').hidden;
-        if ($('rulesMod').hidden !== !mh) $('rulesMod').hidden = !mh;
+        // the selection panel takes the rules' place, unless it is docked on the left
+        const hide = !$('mini').hidden && !app.docked;
+        if ($('rulesMod').hidden !== hide) $('rulesMod').hidden = hide;
       }
       $('tags').hidden = app.S.tool === 'eye';
       for (let j = 0; j < app.tags.length; j++) {
@@ -115,6 +117,8 @@ export function init() {
           e.classList.toggle('ar', !left);
         }
       }
+      // two frames after a zoom to the selection its labels are drawn and measured
+      if (app.fitNext && !--app.fitNext) fitLabels();
     } catch (e) {
       if (!window.__le) {
         window.__le = 1;

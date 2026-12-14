@@ -72,6 +72,80 @@ export function streetView(p, dir) {
   app.ctl.update();
 }
 
+// Screen width the side columns cover, so the view's center sits between them: the tool rail, or on a
+// desktop the rail and the docked selection panel (src/ui/dock.js), on the left, the right column on the right.
+const RAIL = 88,
+  DOCKED = 476,
+  RIGHT = 384;
+const offsetX = () => (RIGHT - (app.docked ? DOCKED : RAIL)) / 2;
+/** How much further out a zoom to the selection sits, so it fits between the columns: 1 on a 1440 px laptop. */
+export const roomFactor = () => (app.docked ? Math.max(1, (1440 - DOCKED - RIGHT) / (app.VW - DOCKED - RIGHT)) : 1);
+
+/**
+ * Moves the view's center when the docked panel opens or closes, and moves the orbit center to the
+ * point now shown where the view's center is going, so the board stays where it is on screen.
+ */
+export function shiftView() {
+  const w = app.VW,
+    h = app.VH,
+    c = app.cam;
+  if (w <= 760) return;
+  const d = offsetX() - (c.view && c.view.enabled ? c.view.offsetX : 0);
+  if (!d) return;
+  const t = app.ctl.target,
+    q = t.clone().project(c);
+  q.x -= (2 * d) / w;
+  q.unproject(c);
+  // slide the camera with it: exact in isometric, and in perspective exact at the orbit center's depth
+  c.position.add(q.clone().sub(t));
+  t.copy(q);
+  ocam.setViewOffset(w, h, offsetX(), 0, w, h);
+  pcam.setViewOffset(w, h, offsetX(), 0, w, h);
+  app.ctl.update();
+}
+
+/**
+ * After a zoom to the selection, zooms out just enough that its dimension labels clear the side columns,
+ * the top of the view and the legend. Labels keep their size on screen, so only their distance from
+ * the view's center shrinks as the view zooms out.
+ */
+export function fitLabels() {
+  const w = app.VW,
+    h = app.VH,
+    c = app.cam;
+  if (w <= 760 || $('labels').hidden) return;
+  const o = $('labels').getBoundingClientRect(),
+    t = app.ctl.target.clone().project(c),
+    cx = ((t.x + 1) / 2) * w,
+    cy = ((1 - t.y) / 2) * h,
+    L = (app.docked ? DOCKED : RAIL) + 8,
+    R = w - RIGHT - 8,
+    T = 8,
+    B = h - 44;
+  let k = 1;
+  // the largest share of each label's distance from the center that keeps it inside [lo, hi]
+  const fit = (a, lo, hi, c0, before, after) => {
+    if (a < c0 - 1 && a - before < lo) k = Math.min(k, (c0 - lo - before) / (c0 - a));
+    if (a > c0 + 1 && a + after > hi) k = Math.min(k, (hi - c0 - after) / (a - c0));
+  };
+  for (const e of app.labelEls) {
+    if (!e || e.hidden) continue;
+    const r = e.getBoundingClientRect();
+    if (!r.width) continue;
+    const ax = parseFloat(e.style.left),
+      ay = parseFloat(e.style.top);
+    fit(ax, L, R, cx, ax - (r.left - o.left), r.right - o.left - ax);
+    fit(ay, T, B, cy, ay - (r.top - o.top), r.bottom - o.top - ay);
+  }
+  k = clamp(k, 0.4, 1);
+  if (k > 0.99) return;
+  if (c === ocam) {
+    ocam.zoom *= k;
+    ocam.updateProjectionMatrix();
+  } else c.position.sub(app.ctl.target).divideScalar(k).add(app.ctl.target);
+  app.ctl.update();
+}
+
 export function size() {
   const w = stage.clientWidth,
     h = stage.clientHeight,
@@ -89,16 +163,17 @@ export function size() {
   const ws = waterSides(app.S),
     span = 0.707 * (app.G.W + app.G.Z + (ws.n + ws.s + ws.e) * WATER_REACH);
   let f = Math.max(span / (2 * a), span * 0.27 + 260) * 1.06;
-  const free = w - 88 - 384,
-    px = w > 760 ? (384 - 88) / 2 : 0;
-  if (px) f *= Math.min(2, w / Math.max(360, free));
+  const free = w - RAIL - RIGHT,
+    wide = w > 760;
+  // the board fits the space between the rail and the right column, docked panel or not
+  if (wide) f *= Math.min(2, w / Math.max(360, free));
   ocam.left = -f * a;
   ocam.right = f * a;
   ocam.top = f;
   ocam.bottom = -f;
-  if (px) {
-    ocam.setViewOffset(w, h, px, 0, w, h);
-    pcam.setViewOffset(w, h, px, 0, w, h);
+  if (wide) {
+    ocam.setViewOffset(w, h, offsetX(), 0, w, h);
+    pcam.setViewOffset(w, h, offsetX(), 0, w, h);
   } else {
     ocam.clearViewOffset();
     pcam.clearViewOffset();
