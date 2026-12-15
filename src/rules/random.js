@@ -9,3 +9,9 @@ export function hash(seed, a, b, c, d, e) {
   }
   return (h >>> 0) / 4294967296;
 }
+
+/**
+ * A block's column and row as seeds see them. When the board grows north or west its blocks are
+ * renumbered, so seeds count from the block that was first, and each building keeps its draw.
+ */
+export const seedIK = (cfg, i, k) => [i - ((cfg.grow && cfg.grow.w) || 0), k - ((cfg.grow && cfg.grow.n) || 0)];

@@ -30,7 +30,7 @@ export const SPEC = [
     k: 'secZ',
     l: 'Sections deep',
     min: 1,
-    max: 5,
+    max: 6,
     st: 1,
     u: '× 3 blocks',
   },

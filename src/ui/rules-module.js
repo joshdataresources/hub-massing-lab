@@ -1,4 +1,5 @@
 import { app } from '../app.js';
+import { resizeBoard } from '../layout/resize.js';
 import { rebuild } from '../scene/build.js';
 import { highlight } from '../scene/highlight.js';
 import { SF } from '../state/catalog.js';
@@ -177,25 +178,35 @@ export function init2() {
     } else {
       const v = parseFloat(t.value);
       if (isNaN(v)) return;
+      if (s.k === 'secX' || s.k === 'secZ') {
+        // The board resizes when the slider is let go or the number is entered (change, below), so
+        // dragging the slider down and back up doesn't trim the layout on the way.
+        const o = $((t.type === 'range' ? 'n-' : 'c-') + s.k);
+        if (o) o.value = v;
+        return;
+      }
       app.S[s.k] = clamp(v, s.min, s.max * 4);
       if (['lotW', 'street', 'avenue'].includes(s.k)) app.S.site = 'custom';
-      if (['lotW', 'blockLen', 'lotD', 'secX', 'secZ'].includes(s.k)) app.S.groups = {};
-      if (s.k === 'secX' || s.k === 'secZ') {
-        app.S.zones = null;
-        app.S.areas = [];
-        app.S.station = null;
-        app.S.stations = null;
-        app.S.center = null;
-        app.S.centerAuto = true;
-        app.S.bo = {};
-        app.sel = null;
-      }
+      if (['lotW', 'blockLen', 'lotD'].includes(s.k)) app.S.groups = {};
     }
     syncUI(t.type === 'number' ? t : null);
     rebuild();
   });
   ctr.addEventListener('change', (e) => {
-    if (e.target.type === 'number' && !e.target.dataset.a) syncUI();
+    const t = e.target,
+      s = SPEC[+t.dataset.i];
+    if (s && (s.k === 'secX' || s.k === 'secZ') && !t.dataset.a && !t.dataset.m) {
+      const v = parseFloat(t.value);
+      // whole sections, no more than the slider allows. The layout stays on the blocks that remain.
+      if (!isNaN(v) && Math.round(clamp(v, s.min, s.max)) !== app.S[s.k]) {
+        resizeBoard(s.k, Math.round(clamp(v, s.min, s.max)));
+        app.sel = null;
+        syncUI();
+        rebuild();
+      } else syncUI();
+      return;
+    }
+    if (t.type === 'number' && !t.dataset.a) syncUI();
   });
   ctr.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-v]');

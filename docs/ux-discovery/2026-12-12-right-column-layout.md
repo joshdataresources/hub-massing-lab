@@ -91,3 +91,11 @@ Rename it "Storefront types". It is the table of placeholder weights that picks 
 - **The zoom centers the selection between the two columns.** The view's center moves when the panel opens or closes, and the camera moves with it, so the board does not jump. In the isometric view nothing moves at all. In perspective the selected building holds still and the far background shifts a little.
 - **Dimension labels fit the view.** Once its labels are drawn, the zoom backs out just enough that every label clears both columns, the top of the view and the legend. This also applies when the panel is on the right.
 - The legend and the attribute table move right to clear the docked panel. The Inspect menu opens over it.
+
+## Eighth pass, 2026-12-14 (built)
+
+- **A bigger board keeps your layout.** Sections across and Sections deep in the Board tab used to reset the board: stations, parks, zones, streets and building edits were lost. Now they stay on their blocks, and each building keeps its height, lot group, type and storefronts. New blocks get the ring they fall in, as on a fresh board.
+- **Where new blocks go.** Deep sections alternate north, then south, so the stations stay near the middle. Taking sections off removes them in the reverse order. Across grows east, inland, so the waterfront stays on the west edge. With water on the north or south side, deep grows on the dry side.
+- **The waterfront carries on.** New blocks along a waterfront are industrial when the nearest block on that edge is, so the west strip runs the board's full length.
+- **Sections deep goes to 6.** It was 5. Sections across stays at 5. A typed number is held to these limits.
+- **The board changes when the slider is let go,** or when a typed number is entered. Dragging the slider down and back up no longer trims the layout on the way. Taking a section off drops what was on it.

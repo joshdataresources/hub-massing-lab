@@ -15,6 +15,9 @@ export const DEF = {
   site: 'sp',
   secX: 3,
   secZ: 4,
+  // Blocks the board has gained on each side since it started (negative: lost). Sections deep and
+  // across keep the layout as they change (layout/resize.js), and seeds count from the first block.
+  grow: { n: 0, s: 0, w: 0, e: 0 },
   blockLen: 600,
   lotW: 20,
   lotD: 100,

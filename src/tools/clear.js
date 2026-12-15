@@ -77,6 +77,7 @@ export function init2() {
     if (b.dataset.clear === 'canvas') {
       app.S.secX = 1;
       app.S.secZ = 1;
+      app.S.grow = { n: 0, s: 0, w: 0, e: 0 };
       app.S.stations = null;
       app.S.station = null;
       app.S.center = null;

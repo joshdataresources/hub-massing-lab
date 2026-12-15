@@ -1,8 +1,9 @@
 /* Pure: every input is passed in. cfg is the board settings (app.S or a draft of it). */
-import { hash } from './random.js';
+import { hash, seedIK } from './random.js';
 
 /** Default building type for a lot group: holdout, manufacturing (Ring 3 only), mixed use or residential. */
 export function defType(cfg, r, i, k, f, p) {
+  [i, k] = seedIK(cfg, i, k);
   if (hash(cfg.seed, i, k, f, p, 11) < cfg.hold[r] / 100) return 'hold';
   if (r === 2 && hash(cfg.seed, i, k, f, p, 12) < cfg.mfgShare / 100) return 'mfg';
   return (cfg.comMode === 'pct' ? cfg.comPct[r] : cfg.comFl[r]) > 0 ? 'mixed' : 'res';
@@ -14,6 +15,7 @@ export const lotsFor = (cfg, r, sf) =>
 
 /** Splits n lots on a face into buildings of seeded sizes. */
 export function defSizes(cfg, n, r, i, k, f) {
+  [i, k] = seedIK(cfg, i, k);
   const a = [];
   let p = 0;
   const mn = Math.max(1, Math.min(lotsFor(cfg, r), cfg.lotsMax[r])),

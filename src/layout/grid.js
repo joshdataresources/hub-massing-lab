@@ -1,7 +1,8 @@
 import { app } from '../app.js';
-import { autoZones } from './hub.js';
+import { autoZones, ringOf } from './hub.js';
 
-export function layout() {
+/** Sets the board's geometry from S. fill false leaves blocks a resize just added without a zone. */
+export function layout(fill = true) {
   const nbx = app.S.secX * 3,
     nbz = app.S.secZ * 3,
     L = app.S.blockLen,
@@ -67,7 +68,40 @@ export function layout() {
     const pi = app.S.stations[0][0] - 1,
       pk = app.S.stations[0][1];
     if (pi > 0 && pk < nbz) app.S.zones[pk * nbx + pi] = 'park';
-  }
+  } else if (fill && app.S.zones.includes(null)) fillNew(nbx, nbz);
+}
+
+/**
+ * Zones for blocks a bigger board just gained (resize.js leaves them null): the ring they fall in,
+ * as on a fresh board. Along a waterfront a new block continues the industrial strip when the
+ * nearest block on that edge is industrial.
+ */
+function fillNew(nbx, nbz) {
+  const Z = app.S.zones,
+    ws = waterSides(app.S),
+    nearest = (cells) => cells.map((j) => Z[j]).find((z) => z != null),
+    edge = (i, k) => {
+      const byDist = (a, b) => a.d - b.d,
+        col = (ii) =>
+          Array.from({ length: nbz }, (_, kk) => ({ j: kk * nbx + ii, d: Math.abs(kk - k) }))
+            .sort(byDist)
+            .map((c) => c.j),
+        row = (kk) =>
+          Array.from({ length: nbx }, (_, ii) => ({ j: kk * nbx + ii, d: Math.abs(ii - i) }))
+            .sort(byDist)
+            .map((c) => c.j);
+      return (
+        (ws.w && i === 0 && nearest(col(0)) === 'ind') ||
+        (ws.e && i === nbx - 1 && nearest(col(nbx - 1)) === 'ind') ||
+        (ws.n && k === 0 && nearest(row(0)) === 'ind') ||
+        (ws.s && k === nbz - 1 && nearest(row(nbz - 1)) === 'ind')
+      );
+    };
+  const fresh = [];
+  for (let k = 0; k < nbz; k++) for (let i = 0; i < nbx; i++) if (Z[k * nbx + i] == null) fresh.push([i, k]);
+  // decide every new block before setting any, so new blocks don't copy each other
+  const ind = fresh.map(([i, k]) => edge(i, k));
+  fresh.forEach(([i, k], q) => (Z[k * nbx + i] = ind[q] ? 'ind' : ringOf(i, k)));
 }
 
 /** How far water reaches out from the board's edge, on each side that has it. */
