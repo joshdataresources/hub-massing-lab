@@ -3,9 +3,9 @@ import { rebuild } from '../scene/build.js';
 import { build } from '../scene/build.js';
 import { fitView } from '../scene/cameras.js';
 import { renderDims, renderTags } from '../scene/overlays.js';
-import { DEF } from '../state/defaults.js';
+import { startBoard } from '../state/start-board.js';
 import { syncUI } from '../ui/sync.js';
-import { $, copy } from '../util.js';
+import { $ } from '../util.js';
 
 export function setClear(o) {
   $('clearPop').hidden = !o;
@@ -28,7 +28,7 @@ export function setReset(o) {
 }
 
 export function resetAll() {
-  app.S = copy(DEF);
+  app.S = startBoard();
   app.sel = null;
   syncUI();
   build();

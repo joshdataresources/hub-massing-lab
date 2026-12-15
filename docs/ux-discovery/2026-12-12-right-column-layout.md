@@ -139,3 +139,10 @@ Rename it "Storefront types". It is the table of placeholder weights that picks 
 - **Back to the ring rules** clears the pick along with the other changes to that building.
 - Buildings nobody picked for are as they were: the share set on the Massing tab uses every point. Older saves with the checkbox on or off still mean all or none.
 - **Your Sunset Park board is saved again** in `docs/boards`, now 8 deep with the train and stations. The 6 deep copy is still there.
+
+## Fourteenth pass, 2026-12-15 (built)
+
+- **The app opens with the Sunset Park board.** It is `src/state/start-board.json`, exactly as the app saved it, also kept in `docs/boards`. To open with a newer one, save that board over the file. Only the board counts: the open tab, the tool and what a tap selects start as they always did.
+- **Nobody loses a board.** A first visit gets it. Someone who only looked before has the plain board saved without choosing it, so they move to it. A board with anything changed on it stays.
+- **Reset goes back to it** too, since it is the board the app starts with.
+- **`?board=plain`** on the address opens the plain 4 deep board. The tests use it, so a new starting board does not touch them.

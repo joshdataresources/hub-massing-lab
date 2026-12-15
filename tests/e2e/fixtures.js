@@ -2,7 +2,9 @@ import { test as base, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 export const TARGET = process.env.TARGET === 'original' ? 'original' : 'dist';
-export const PAGE = TARGET === 'original' ? '/reference/original.html' : '/dist/hub-massing-lab.html';
+// Tests run on the plain board, so the board the app opens with can change without touching them. START opens that one.
+export const START = '/dist/hub-massing-lab.html';
+export const PAGE = TARGET === 'original' ? '/reference/original.html' : '/dist/hub-massing-lab.html?board=plain';
 const three = (p) => readFileSync(`node_modules/three/${p}`, 'utf8');
 
 export const test = base.extend({
