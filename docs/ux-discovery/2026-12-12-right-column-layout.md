@@ -99,3 +99,43 @@ Rename it "Storefront types". It is the table of placeholder weights that picks 
 - **The waterfront carries on.** New blocks along a waterfront are industrial when the nearest block on that edge is, so the west strip runs the board's full length.
 - **Sections deep goes to 6.** It was 5. Sections across stays at 5. A typed number is held to these limits.
 - **The board changes when the slider is let go,** or when a typed number is entered. Dragging the slider down and back up no longer trims the layout on the way. Taking a section off drops what was on it.
+
+## Ninth pass, 2026-12-14 (built)
+
+- **No towers.** Points are the only way above the cap, up to 6 points at one 10 ft floor each, so the full-height building with its points is the tower. The Towers settings, the Tower switch in the building panel, the tower box and label on zoom and the tower text are gone. A save with towers on loads without them. The buildings under the towers are unchanged.
+- **Points floors are translucent blue,** in the model and in the legend, so the bonus reads apart from the building under it.
+- **A building that uses points fills its height.** It builds to the cap, then goes straight up with its points floors, past the slope line. It no longer draws a random height. A height set by hand on one building still holds.
+- **Ignore is the default again under Setback with points.** Single and Layered stay as choices. Older saves move to Ignore once, and a later pick stays.
+- **Narrow corner lots often can't reach the cap.** A corner building sets back from both streets, so on a 20 to 60 ft lot the floors below the cap run out of width, and it gets no points floors. On the default board every mid-block building that uses points gets its 6 floors (267 of 267), and 32 of 65 on corners do.
+- **Points floors are as wide as the building.** They can step back from the street, by the points setback (Single, Layered or Ignore), but never from the side. On a corner the floors above the cap used to step back from the side street too.
+- **Corner height is unchanged.** Corner buildings on the avenues still rise 20 ft above the cap under "Extra height on corners", with or without points. Those floors show in the same blue.
+
+## Tenth pass, 2026-12-15 (built)
+
+- **Sections deep goes to 8.** It was 6. The two more sections make room for an elevated train. As before, one goes on the north and one on the south, and every block keeps its buildings.
+- **Elevated highways have a median and two lanes each way.** The deck still takes 70% of its street, and the lanes fill it, so they widen with "Street width under an elevated highway". Where two highways cross, the median and the lane lines stop, so the junction is open.
+- **Your Sunset Park board is saved** in `docs/boards`, as the app stores it.
+
+## Eleventh pass, 2026-12-15 (built)
+
+- **Export is in the app.** The Display panel has an Export button for the board as an SVG or a PNG. Ring rules has Download SVG for all six drawings, and a small SVG button on each one. It came from the `claude/svg-export-66dee9` branch, applied here by hand, so that branch does not need merging.
+- **The SVG matches the screen again.** Points floors are see-through, with the roof under them lit. Long decks are cut where they cross, so lane lines and rails no longer disappear under their own deck.
+- **Elevated rail has two tracks.** Rails run the length of the line and ties sit under them. Where two lines cross, the rails carry on and the ties stop. The sizes are shares of the deck, a look, not measurements.
+- **A station can be elevated from its own panel.** Tap its pin and turn on Elevated. It gets a platform and a roof on each side of the rail line at its corner, and turns to run along that avenue or street. With no line there it stands on a short deck of its own, and the panel says so. Its pin points at the roof.
+- **Dragging an elevated station keeps it elevated.** Before, a drag put it back on the ground.
+
+## Twelfth pass, 2026-12-15 (built)
+
+- **The attribute table has every building rule.** Each ring row now lists the same rules as Ring rules in the same order, then holdouts, then what the rules add up to: lots needed, street wall built, setback at the max wall and tallest with points. Under it, Whole board lists the rules with one value for the board, from Ring rules and from the Massing and Uses tabs. It is read only. The columns come from one list that Ring rules uses too (`src/ui/ring-cols.js`), so a new rule shows up in both.
+- **It stays inside its panel.** The rules scroll sideways while the ring names stay put, and the panel stands clear of the color legend when that takes a second line.
+- **Every commercial floor has shop types.** Upper commercial and Vacant are gone as types. Floors above the ground draw from the same mix. Bays set to Vacant by hand in an older save go back to the mix. Floors of homes stay plain, and office and manufacturing floors keep their own color.
+- **Neighbors of one type join into one shop,** along the street and up the building, but not across two buildings or a setback.
+- **No doors.**
+
+## Thirteenth pass, 2026-12-15 (built)
+
+- **Points are picked for each building.** The building panel has a Points stepper, from 0 to the points the board has, in place of the Uses points checkbox. Each point is one 10 ft step above the cap.
+- **Picking a number fills the building to its cap,** even at 0, because points start there. It also replaces a height set by hand. Setting the height afterwards can still stop the building short, and the panel says so. It also says when the setback and rear yard leave no room for every floor, which is common on narrow corners.
+- **Back to the ring rules** clears the pick along with the other changes to that building.
+- Buildings nobody picked for are as they were: the share set on the Massing tab uses every point. Older saves with the checkbox on or off still mean all or none.
+- **Your Sunset Park board is saved again** in `docs/boards`, now 8 deep with the train and stations. The 6 deep copy is still there.

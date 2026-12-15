@@ -1,8 +1,8 @@
 import { app } from '../app.js';
 import { centerXY } from './hub.js';
 import { RI, defSizes, defType } from '../rules/lots.js';
-import { alignRow, massing } from '../rules/massing.js';
-import { pickSF } from '../rules/storefronts.js';
+import { alignRow, heightShare, massing, pointsOf } from '../rules/massing.js';
+import { joinShops, pickSF } from '../rules/storefronts.js';
 import { acc, colKey, gbox, obox, pushBox } from '../scene/accum.js';
 import { rnd } from '../state/random.js';
 import { ghosting, inSel } from '../state/selection.js';
@@ -40,36 +40,41 @@ export function emit(b, F) {
   if (!gh && app.S.sfo && b.fl) panels(b, F);
 }
 
+/**
+ * The colored fronts on a building's commercial, office and manufacturing floors. Neighboring bays of one
+ * color run together, along the street and up the building, so a bigger shop shows as one.
+ */
 export function panels(b, F) {
-  let y = 0;
-  b.fl.forEach((f, j) => {
-    const y0 = y,
-      y1 = y + f[0];
-    y = y1;
-    // the street wall floors, and commercial floors set back above it
-    if (f[1] === 'res' || (j >= b.np && f[1] !== 'com')) return;
-    const box = (b.boxes || []).find((q) => q.y0 <= y0 + 0.01 && q.y1 >= y1 - 0.01),
-      u0 = box ? box.a0 : b.u0,
-      v = box && j >= b.np ? box.v0 : 0,
-      bw = ((box ? box.a1 : b.u1) - u0) / b.bays,
-      up = b.sfUp && b.sfUp[j];
-    for (let q = 0; q < b.bays; q++) {
-      const a = u0 + q * bw,
-        k =
-          f[1] === 'mfg'
-            ? 'fm'
-            : j === 0 && f[1] === 'com'
-              ? 'sf_' + (b.sfTypes[q] || 'vac')
-              : up && up[q]
-                ? 'sf_' + up[q]
-                : q % 2
-                  ? 'f4'
-                  : 'f3';
-      obox(F, a + 0.8, a + bw - 0.8, v - 0.8, v, y0 + 1.2, y1 - 1.2, k);
-      if (j === 0 && f[1] !== 'mfg')
-        obox(F, a + 2.5, a + 2.5 + Math.min(5, bw / 3), -1.4, -0.8, 0.2, Math.min(9, y1 - 1.5), 'door');
-    }
-  });
+  const ys = [0];
+  b.fl.forEach((f, j) => ys.push(ys[j] + f[0]));
+  // the street wall floors, and commercial floors set back above it
+  const floors = b.fl.map((f, j) => {
+      if (f[1] === 'res' || (j >= b.np && f[1] !== 'com')) return null;
+      const box = (b.boxes || []).find((q) => q.y0 <= ys[j] + 0.01 && q.y1 >= ys[j + 1] - 0.01),
+        u0 = box ? box.a0 : b.u0;
+      return {
+        u0,
+        bw: ((box ? box.a1 : b.u1) - u0) / b.bays,
+        v: box && j >= b.np ? box.v0 : 0,
+        keys:
+          f[1] === 'com'
+            ? (j ? b.sfUp[j] : b.sfTypes).map((t) => 'sf_' + t)
+            : Array(b.bays).fill(f[1] === 'mfg' ? 'fm' : 'f3'),
+      };
+    }),
+    flush = (j) => {
+      const [p, q] = [floors[j], floors[j + 1]];
+      return !!p && !!q && ['u0', 'bw', 'v'].every((k) => Math.abs(p[k] - q[k]) < 0.01);
+    },
+    { shops, links } = joinShops(
+      floors.map((f) => f && f.keys),
+      flush,
+    ),
+    // a little in from the sides of the bay, and in from the floor lines or over them
+    draw = ({ t, q0, q1 }, f, y0, y1) =>
+      obox(F, f.u0 + q0 * f.bw + 0.8, f.u0 + q1 * f.bw - 0.8, f.v - 0.8, f.v, y0, y1, t);
+  for (const q of shops) draw(q, floors[q.j0], ys[q.j0] + 1.2, ys[q.j1 + 1] - 1.2);
+  for (const q of links) draw(q, floors[q.j], ys[q.j + 1] - 1.6, ys[q.j + 1] + 1.6);
 }
 
 export function rowHouse(base, F, u0, u1, lot) {
@@ -256,6 +261,10 @@ export function genFace(i, k, r, zone, F) {
         }
         const rp = o.rp != null ? o.rp : p,
           area = (u1 - u0) * app.S.lotD,
+          pts = pointsOf(app.S, o.pts != null ? o.pts : rnd(i, k, F.f, rp, 13) < app.S.ptsShare / 100),
+          // Points start at the cap, so a building with a number picked for it fills up to the cap, even at 0
+          // points. Each point is then one floor more or less. Older saves have true or false here.
+          picked = app.S.pts > 0 && typeof o.pts === 'number',
           b = Object.assign(base, {
             id: app.B.length,
             type,
@@ -266,16 +275,12 @@ export function genFace(i, k, r, zone, F) {
             u1,
             endA: F.corner && p === 0,
             endB: F.corner && p + c === n,
-            pts: app.S.pts > 0 && (o.pts != null ? o.pts : rnd(i, k, F.f, rp, 13) < app.S.ptsShare / 100),
-            tower:
-              app.S.tower &&
-              r === 0 &&
-              (o.tower != null ? o.tower : area >= app.S.towerArea && rnd(i, k, F.f, rp, 14) < app.S.towerShare / 100),
-            frac: o.frac != null ? o.frac : (app.S.varMin + rnd(i, k, F.f, rp, 15) * (100 - app.S.varMin)) / 100,
+            pts,
+            frac: o.frac != null ? o.frac : heightShare(app.S, picked || pts > 0, rnd(i, k, F.f, rp, 15)),
             swFrac:
               o.swFrac != null ? o.swFrac : (app.S.swVarMin + rnd(i, k, F.f, rp, 16) * (100 - app.S.swVarMin)) / 100,
             tag: o.label || '',
-            own: o.frac != null || o.swFrac != null,
+            own: o.frac != null || o.swFrac != null || o.pts != null,
           });
         // its place in app.B now, so the id stays its index. The massing waits for the rest of the row.
         app.B.push(b);
@@ -303,11 +308,14 @@ export function genFace(i, k, r, zone, F) {
       },
       (_, q) => app.S.sf[fk + ':' + p + ':' + q] || pickSF(app.S, i, k, F.f, p * 64 + q),
     );
-    // Commercial floors above the ground: a use per bay where one was picked, else upper commercial.
+    // Commercial floors above the ground get a type per bay the same way. Each floor makes its own draws.
     b.sfUp = {};
     b.fl.forEach((f, j) => {
       if (j > 0 && f[1] === 'com')
-        b.sfUp[j] = Array.from({ length: b.bays }, (_, q) => app.S.sf[`${fk}:${p}:${j}:${q}`] || null);
+        b.sfUp[j] = Array.from(
+          { length: b.bays },
+          (_, q) => app.S.sf[`${fk}:${p}:${j}:${q}`] || pickSF(app.S, i, k, F.f + 4 * j, p * 64 + q),
+        );
     });
     emit(b, F);
   }

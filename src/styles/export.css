@@ -1,0 +1,82 @@
+/* Export: the button on the Display panel and the menu that opens over it, and the download buttons in Ring rules. */
+#dispMod {
+  position: relative;
+}
+#expBtn {
+  position: absolute;
+  top: 7px;
+  right: 16px;
+  height: 28px;
+  padding: 0 12px;
+}
+/* placed by src/ui/export-menu.js */
+.expop {
+  position: absolute;
+  pointer-events: auto;
+  width: 264px;
+  padding: 10px 16px 12px;
+  background: var(--elev);
+  z-index: 8;
+}
+.expop .btn {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 8px;
+  padding: 7px 12px 8px;
+  text-align: left;
+}
+.expop .btn b {
+  display: block;
+  font:
+    600 13px/18px Inter,
+    sans-serif;
+}
+.expop .btn span {
+  font:
+    400 12px/16px Inter,
+    sans-serif;
+  color: var(--mute);
+}
+.expop .btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.expop .note {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.expop .note:empty {
+  display: none;
+}
+#mods .expop .row {
+  padding: 3px 0;
+}
+/* Ring rules: the sheet's button sits with Side and Iso, each drawing's own over it on the right */
+#rdSvg {
+  height: 32px;
+  margin-top: 4px;
+  white-space: nowrap;
+}
+.ringsvg .sub {
+  position: relative;
+}
+.dsvg {
+  position: absolute;
+  top: -5px;
+  right: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mute);
+  font:
+    600 11px/16px Inter,
+    sans-serif;
+  cursor: pointer;
+}
+.dsvg:hover {
+  background: light-dark(#e2e8f0, rgba(255, 255, 255, 0.1));
+  color: var(--ink);
+}

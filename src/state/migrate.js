@@ -1,4 +1,5 @@
 import { app } from '../app.js';
+import { SF } from './catalog.js';
 import { DEF, KEY } from './defaults.js';
 
 // Ring defaults before 2026-12-13, per ring.
@@ -42,17 +43,23 @@ export function init() {
     app.S.water = true;
     app.S.waterSides = 'sides';
   }
-  // Layered became the default setback with points. Saves from before then carried Ignore, the old
-  // default, so they move to Layered once. A save made since keeps whatever was picked.
+  // Floors above the cap go straight up by default (Ignore). Layered was the default before that, so
+  // older saves move to Ignore once. A save made since keeps whatever was picked.
   // The ring defaults changed on 2026-12-13, and the wide multiples again since. In older saves a
   // value still on an old default moves to the new one. A value someone typed stays. The setback slopes
   // are no longer saved: they follow the multiples.
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (raw && !('ptsSetbackV' in raw)) app.S.ptsSetback = 'layered';
+    if (raw && !(raw.ptsSetbackV >= DEF.ptsSetbackV)) app.S.ptsSetback = DEF.ptsSetback;
     if (raw && !('rulesV' in raw)) toDefaults(OLD_RULES);
     else if (raw && raw.rulesV < 2) toDefaults(RULES_V1);
+    // the save is up to date now, so the next visit leaves these alone
+    app.S.ptsSetbackV = DEF.ptsSetbackV;
+    app.S.rulesV = DEF.rulesV;
   } catch (e) {}
+  // Vacant is no longer a storefront type. Bays set to it by hand go back to a type from the mix.
+  if (app.S.mix) delete app.S.mix.vac;
+  for (const key in app.S.sf || {}) if (!SF.some((t) => t[0] === app.S.sf[key])) delete app.S.sf[key];
   // Walking speed is fixed at 3 mph. Older saves may have another speed.
   app.S.walk = 3;
   // Inspect always isolates and measures now. Older saves may have them off.

@@ -74,7 +74,7 @@ test('older saves with Isolate or Measurements off load with both on', async ({ 
   expect(await hub(page, () => [__hub.S.isolate, __hub.S.measure, __hub.S.rearFromR])).toEqual([true, true, [1, 2, 1]]);
 });
 
-test('the Table button docks the ring-zone table on the map, rows highlight zones', async ({ page }) => {
+test('the Table button docks the attribute table on the map, rows highlight zones', async ({ page }) => {
   await open(page);
   await expect(page.locator('#attrDock')).toBeHidden();
   await page.click('#tableBtn');
@@ -82,7 +82,7 @@ test('the Table button docks the ring-zone table on the map, rows highlight zone
   await expect(page.locator('#tableBtn')).toHaveAttribute('aria-pressed', 'true');
   const rows = page.locator('#attrBody tr');
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0).locator('td').nth(0)).toHaveText('Ring 1');
+  await expect(rows.nth(0).locator('td').nth(0)).toHaveText(/^Ring 1/);
   // counts come from the board
   const blocks = await hub(page, () => __hub.S.zones.filter((z) => z === 'r1').length);
   await expect(rows.nth(0).locator('td').nth(1)).toHaveText(String(blocks));
@@ -96,7 +96,8 @@ test('the Table button docks the ring-zone table on the map, rows highlight zone
   await page.fill('#rtb2 [data-d="capW"][data-r="1"]', '180');
   await page.click('#rdOK');
   await settle(page);
-  await expect(rows.nth(1).locator('td').nth(7)).toHaveText('150 / 180');
+  await expect(rows.nth(1).locator('[data-c="capN"]')).toHaveText('150');
+  await expect(rows.nth(1).locator('[data-c="capW"]')).toHaveText('180');
   await rows.nth(2).click();
   await parkPointer(page);
   await settle(page);
@@ -104,6 +105,59 @@ test('the Table button docks the ring-zone table on the map, rows highlight zone
   await page.click('#attrX');
   await expect(page.locator('#attrDock')).toBeHidden();
   expect(await hub(page, () => __hub.app.attrZone)).toBe(null);
+});
+
+test('the attribute table has every building rule: each ring, the whole board, and what they add up to', async ({
+  page,
+}) => {
+  await open(page);
+  await page.click('#tableBtn');
+  await page.click('#ringBtn');
+  // every rule in Ring rules is in the table, with the board's value and in the same order
+  const num = (v) => (v >= 1000 ? Math.round(v).toLocaleString('en-US') : String(+(+v).toFixed(2))),
+    keys = await page.locator('#rtb2 tr:first-child [data-d]').evaluateAll((es) => es.map((e) => e.dataset.d)),
+    S = await hub(page, () => JSON.parse(JSON.stringify(__hub.S)));
+  expect(keys.length).toBe(11);
+  for (const r of [0, 1, 2]) {
+    const row = page.locator('#attrBody tr').nth(r),
+      shown = await row.locator('[data-c]').evaluateAll((es) => es.map((e) => [e.dataset.c, e.textContent]));
+    const at = keys.map((k) => shown.findIndex(([c]) => c === k));
+    expect(at.every((i, j) => i >= 0 && (!j || i > at[j - 1]))).toBe(true);
+    for (const k of [...keys, 'hold'])
+      expect(shown.find(([c]) => c === k)[1], `${k}, Ring ${r + 1}`).toBe(num(S[k][r]));
+    expect(shown.find(([c]) => c === 'slopeW')[1]).toBe(num(2 * S.mW[r]));
+  }
+  // the results are the ones Ring rules shows
+  const results = await page.locator('#rtd2 tr:first-child td').allTextContents();
+  expect((await page.locator('#attrBody tr:first-child td').allTextContents()).slice(-7)).toEqual(results.slice(1));
+  // one value for the whole board: the ones under Ring rules, then every one on the Massing and Uses tabs
+  for (const k of await page.locator('#rglob [data-d]').evaluateAll((es) => es.map((e) => e.dataset.d)))
+    await expect(page.locator(`#attrGlob [data-c="${k}"]`)).toHaveCount(1);
+  for (const k of ['swMode', 'swVarMin', 'cornerUp', 'reach', 'minAreaUp', 'varMin', 'ptsShare', 'comMode', 'comWhere'])
+    await expect(page.locator(`#attrGlob [data-c="${k}"]`)).toHaveCount(1);
+  for (const k of ['bayW', 'comH', 'resH', 'mfgShare', 'mfgFl', 'mfgH'])
+    await expect(page.locator(`#attrGlob [data-c="${k}"] dd`)).toContainText(String(S[k]));
+  await expect(page.locator('#attrGlob [data-c="minAreaUp"] dd')).toHaveText('No minimum');
+  await expect(page.locator('#attrGlob [data-c="ptsSetback"] dd')).toHaveText('Ignore');
+  await page.click('#ringX');
+
+  // it stays in its panel: the rules scroll sideways and the ring names stay in view
+  const side = page.locator('#attrDock .scroll'),
+    name = page.locator('#attrBody tr:first-child td:first-child'),
+    x0 = (await name.boundingBox()).x;
+  await side.evaluate((e) => (e.scrollLeft = 300));
+  expect((await name.boundingBox()).x).toBeCloseTo(x0, 0);
+  const [dock, legend] = [await page.locator('#attrDock').boundingBox(), await page.locator('#legend').boundingBox()];
+  expect(dock.y + dock.height).toBeLessThanOrEqual(legend.y);
+  // a second line of colors moves the table up
+  await page.locator('#dispMod label', { hasText: 'Storefront colors' }).click();
+  await settle(page);
+  await expect
+    .poll(async () => {
+      const [d, l] = [await page.locator('#attrDock').boundingBox(), await page.locator('#legend').boundingBox()];
+      return l.height > legend.height && d.y + d.height <= l.y;
+    })
+    .toBe(true);
 });
 
 test('Ring rules: one row per ring and one column per rule, like the attribute table', async ({ page }) => {
@@ -365,8 +419,8 @@ test('points setback: Single, Layered and Ignore place the floors above the cap'
     'Layered',
     'Ignore',
   ]);
-  // Layered is the default
-  await expect(page.locator('#ctrls [aria-label="Setback with points"] [data-v="layered"]')).toHaveAttribute(
+  // Ignore is the default: straight up
+  await expect(page.locator('#ctrls [aria-label="Setback with points"] [data-v="ignore"]')).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -386,9 +440,7 @@ test('points setback: Single, Layered and Ignore place the floors above the cap'
           d: b.d,
           d2: b.d2,
           above: [...new Set(b.boxes.filter((q) => q.kind === 'pts').map((q) => q.v0))],
-          below: [
-            ...new Set(b.boxes.filter((q) => q.kind !== 'pts' && q.v0 > 0 && q.kind !== 'tower').map((q) => q.v0)),
-          ],
+          below: [...new Set(b.boxes.filter((q) => q.kind !== 'pts' && q.v0 > 0).map((q) => q.v0))],
         };
       },
       id,
@@ -493,21 +545,114 @@ test('every commercial floor has a use picker per bay, shown on the board', asyn
   // 3 floors by 3 bays: 9 pickers, top floor first
   await expect(page.locator('#mbody .sfgrid select')).toHaveCount(9);
   await expect(page.locator('#mbody .sffloor .sfl')).toHaveText(['Floor 3', 'Floor 2', 'Ground floor']);
-  await expect(page.locator('#mbody select[data-j="2"][data-q="0"]')).toHaveValue('');
+  // each starts with a type, and neither upper commercial nor vacant is one
+  const types = ['groc', 'food', 'shop', 'serv', 'health', 'care', 'civic'];
+  for (const v of await page.locator('#mbody .sfgrid select').evaluateAll((es) => es.map((e) => e.value)))
+    expect(types).toContain(v);
+  expect(
+    await page
+      .locator('#mbody .sfgrid select')
+      .first()
+      .locator('option')
+      .evaluateAll((es) => es.map((e) => e.value)),
+  ).toEqual(types);
+  const floor3 = () => hub(page, (s) => __hub.B.find((b) => b.fk === s.fk && b.start === s.start).sfUp[2], id),
+    was = await floor3(),
+    use = was[0] === 'health' ? 'care' : 'health';
   // pick a use for floor 3, bay 1: it is saved and drawn
-  await page.selectOption('#mbody select[data-j="2"][data-q="0"]', 'health');
+  await page.selectOption('#mbody select[data-j="2"][data-q="0"]', use);
   await settle(page);
-  expect(await hub(page, (s) => __hub.S.sf[`${s.fk}:${s.start}:2:0`], id)).toBe('health');
-  expect(await hub(page, (s) => __hub.B.find((b) => b.fk === s.fk && b.start === s.start).sfUp[2], id)).toEqual([
-    'health',
-    null,
-    null,
+  expect(await hub(page, (s) => __hub.S.sf[`${s.fk}:${s.start}:2:0`], id)).toBe(use);
+  // the other bays keep theirs
+  expect(await floor3()).toEqual([use, ...was.slice(1)]);
+  await expect(page.locator('#mbody select[data-j="2"][data-q="0"]')).toHaveValue(use);
+});
+
+test('storefront colors: a type on every commercial floor, no doors, and neighbors of one type joined', async ({
+  page,
+}) => {
+  await open(page);
+  // a save from when vacant was a type
+  await hub(page, () => {
+    const S = JSON.parse(localStorage.getItem('hub-massing-lab-v2')),
+      b = __hub.B.find((b) => b.nCom === 3 && b.bays === 3);
+    S.mix.vac = 1;
+    S.sf = { [`${b.fk}:${b.start}:0`]: 'vac', [`${b.fk}:${b.start}:1:1`]: 'care' };
+    S.sfo = true;
+    localStorage.setItem('hub-massing-lab-v2', JSON.stringify(S));
+  });
+  await open(page, { keepStorage: true });
+  expect(Object.values(await hub(page, () => __hub.S.sf))).toEqual(['care']);
+  const board = await hub(page, () => ({
+    colors: [...__hub.app.oaccs.keys()],
+    types: [...new Set(__hub.B.flatMap((b) => [...(b.sfTypes || []), ...Object.values(b.sfUp || {}).flat()]))],
+    floors: __hub.B.filter((b) => b.fl && b.storefronts).every(
+      (b) => Object.keys(b.sfUp).length === b.nCom - 1 && Object.values(b.sfUp).every((f) => f.length === b.bays),
+    ),
+  }));
+  expect(board.types.sort()).toEqual(['care', 'civic', 'food', 'groc', 'health', 'serv', 'shop']);
+  expect(board.floors).toBe(true);
+  for (const c of board.colors) expect(c).toMatch(/^(sf_(care|civic|food|groc|health|serv|shop)|fm)$/);
+  const legend = page.locator('#legend');
+  await expect(legend).toContainText('Grocery');
+  await expect(legend).not.toContainText('Vacant');
+  await expect(legend).not.toContainText('Upper commercial');
+
+  // Every bay of one 3 floor, 3 bay building set by hand. The fronts drawn on it, by color.
+  const fronts = async (rows) => {
+    await hub(
+      page,
+      (rows) => {
+        const b = __hub.B.find((b) => b.nCom === 3 && b.bays === 3 && b.np >= 3),
+          S = __hub.S;
+        S.sf = {};
+        rows.forEach((row, j) =>
+          row.forEach((t, q) => (S.sf[j ? `${b.fk}:${b.start}:${j}:${q}` : `${b.fk}:${b.start}:${q}`] = t)),
+        );
+        const c = document.getElementById('c-outlines');
+        c.click();
+        c.click();
+      },
+      rows,
+    );
+    await settle(page);
+    return hub(page, () => {
+      const b = __hub.B.find((b) => b.nCom === 3 && b.bays === 3 && b.np >= 3),
+        w = b.wb.reduce((a, q) => q.map((v, i) => (i % 2 ? Math.max(v, a[i]) : Math.min(v, a[i])))),
+        out = [];
+      for (const [key, A] of __hub.app.oaccs)
+        for (let q = 0; q < A.p.length; q += 60) {
+          const at = (o) => Array.from({ length: 20 }, (_, j) => A.p[q + j * 3 + o]),
+            [x, y, z] = [0, 1, 2].map((o) => [Math.min(...at(o)), Math.max(...at(o))]),
+            mid = (v) => (v[0] + v[1]) / 2;
+          if (mid(x) < w[0] - 2 || mid(x) > w[1] + 2 || mid(z) < w[4] - 2 || mid(z) > w[5] + 2) continue;
+          out.push({ key, wide: Math.max(x[1] - x[0], z[1] - z[0]), tall: y[1] - y[0] });
+        }
+      return { out, bay: (b.u1 - b.u0) / 3, h: __hub.S.comH };
+    });
+  };
+  // one type everywhere is one shop, 3 bays wide and 3 floors tall
+  const one = await fronts([0, 1, 2].map(() => ['groc', 'groc', 'groc']));
+  expect(one.out).toHaveLength(1);
+  expect(one.out[0].wide).toBeCloseTo(3 * one.bay - 1.6, 1);
+  expect(one.out[0].tall).toBeCloseTo(3 * one.h - 2.4, 1);
+  // a shop 2 bays wide, one 2 floors tall, and the rest on their own
+  const some = await fronts([
+      ['groc', 'groc', 'food'],
+      ['shop', 'care', 'food'],
+      ['serv', 'civic', 'health'],
+    ]),
+    of = (t) => some.out.filter((q) => q.key === `sf_${t}`);
+  expect(some.out).toHaveLength(7);
+  expect(of('groc')[0].wide).toBeCloseTo(2 * some.bay - 1.6, 1);
+  expect(of('food')[0].tall).toBeCloseTo(2 * some.h - 2.4, 1);
+  // nine different neighbors stay nine fronts
+  const none = await fronts([
+    ['groc', 'food', 'groc'],
+    ['food', 'groc', 'food'],
+    ['groc', 'food', 'groc'],
   ]);
-  await expect(page.locator('#mbody select[data-j="2"][data-q="0"]')).toHaveValue('health');
-  // back to upper commercial removes the choice
-  await page.selectOption('#mbody select[data-j="2"][data-q="0"]', '');
-  await settle(page);
-  expect(await hub(page, (s) => __hub.S.sf[`${s.fk}:${s.start}:2:0`], id)).toBeUndefined();
+  expect(none.out).toHaveLength(9);
 });
 
 // extents of a ground layer, from the geometry the board was drawn with
@@ -650,26 +795,30 @@ test('Inspect zooms to the building in the perspective view too', async ({ page 
   expect(Math.abs(c[0] - cx)).toBeLessThan(1);
 });
 
-test('saves from before Layered was the default move to Layered once, later picks stay', async ({ page }) => {
+test('saves from before points went straight up move to Ignore once, later picks stay', async ({ page }) => {
   await open(page);
-  expect(await hub(page, () => __hub.S.ptsSetback)).toBe('layered');
-  // an older save: Ignore, from when it was the default, and no marker
-  await page.evaluate(() => {
-    const s = JSON.parse(localStorage.getItem('hub-massing-lab-v2'));
-    s.ptsSetback = 'ignore';
-    delete s.ptsSetbackV;
-    localStorage.setItem('hub-massing-lab-v2', JSON.stringify(s));
-  });
-  await page.reload();
-  await open(page, { keepStorage: true });
-  expect(await hub(page, () => __hub.S.ptsSetback)).toBe('layered');
-  // Ignore picked now stays Ignore after a reload
-  await page.click('[data-tab="massing"]');
-  await page.click('#ctrls [aria-label="Setback with points"] [data-v="ignore"]');
-  await settle(page);
-  await page.reload();
-  await open(page, { keepStorage: true });
   expect(await hub(page, () => __hub.S.ptsSetback)).toBe('ignore');
+  const pressed = (v) => page.locator(`#ctrls [aria-label="Setback with points"] [data-v="${v}"]`);
+  // older saves on Layered: one from when it was the default, one from before the marker
+  for (const marker of [1, null]) {
+    await page.evaluate((m) => {
+      const s = JSON.parse(localStorage.getItem('hub-massing-lab-v2'));
+      s.ptsSetback = 'layered';
+      if (m) s.ptsSetbackV = m;
+      else delete s.ptsSetbackV;
+      localStorage.setItem('hub-massing-lab-v2', JSON.stringify(s));
+    }, marker);
+    await page.reload();
+    await open(page, { keepStorage: true });
+    expect(await hub(page, () => __hub.S.ptsSetback)).toBe('ignore');
+    // Layered picked now stays Layered after a reload
+    await page.click('[data-tab="massing"]');
+    await pressed('layered').click();
+    await settle(page);
+    await page.reload();
+    await open(page, { keepStorage: true });
+    expect(await hub(page, () => __hub.S.ptsSetback)).toBe('layered');
+  }
 });
 
 test('the ring defaults are the table of 2026-12-13, older saves on the old defaults move to it', async ({ page }) => {
@@ -718,48 +867,178 @@ test('the ring defaults are the table of 2026-12-13, older saves on the old defa
   expect((await rules())[3]).toEqual([1.5, 1.3, 1]);
 });
 
-test('a tower building shows the box its tower may fill above the envelope, framed in the view', async ({ page }) => {
+test('points are the only way above the cap: translucent floors as wide as the building, no towers', async ({
+  page,
+}) => {
   await open(page);
-  const t = await hub(page, () => {
-    const b = __hub.B.find((b) => b.tH > 0 && b.H < b.lim - 20 && !b.endA && !b.endB);
-    return { i: b.i, k: b.k, fk: b.fk, start: b.start };
+  // a building that uses points fills its height: mid-block that is the cap, then six floors straight up
+  const mid = await hub(page, () =>
+    __hub.B.filter((b) => b.boxes && b.ptsUsed && !b.endA && !b.endB && !b.cut).map((b) => [
+      b.frac,
+      b.nPts,
+      b.d2 - b.d,
+    ]),
+  );
+  expect(mid.length).toBeGreaterThan(0);
+  for (const m of mid) expect(m).toEqual([1, 6, 0]);
+  const out = await hub(page, () => {
+    const B = __hub.B.filter((b) => b.boxes),
+      P = B.filter((b) => b.boxes.some((q) => q.kind === 'pts')),
+      wide = (b) => {
+        // each points floor against the floor under it
+        const i = b.boxes.findIndex((q) => q.kind === 'pts'),
+          u = b.boxes[i - 1];
+        return b.boxes.slice(i).every((q) => q.a0 === u.a0 && q.a1 === u.a1);
+      };
+    const m = __hub.app.world.children.filter((o) => o.material && o.material.transparent && o.material.map);
+    return {
+      n: P.length,
+      corners: P.filter((b) => b.endA || b.endB).length,
+      allWide: P.every(wide),
+      tower: B.some((b) => b.boxes.some((q) => q.kind === 'tower')),
+      overCap: B.filter((b) => !b.endA && !b.endB && !b.ptsUsed && b.H > b.cap + 0.01).length,
+      most: Math.max(...P.map((b) => b.nPts)),
+      glass: m.map((o) => o.material.opacity),
+    };
   });
-  // tap the tower's roof: the tallest roof on its block may be another building, so tap this one
-  const p = await hub(
+  expect(out.n).toBeGreaterThan(0);
+  expect(out.corners).toBeGreaterThan(0);
+  expect(out.allWide).toBe(true);
+  expect(out.tower).toBe(false);
+  // no building without points rises above the cap, except the corner height
+  expect(out.overCap).toBe(0);
+  // at most 6 floors of points, plus 2 floors of corner height
+  expect(out.most).toBeLessThanOrEqual(8);
+  expect(out.glass).toEqual([0.55]);
+  // the settings and the building panel no longer offer towers
+  expect(await page.locator('#c-tower, #c-towerPct, #c-towerArea, #c-towerShare, #c-towerFl').count()).toBe(0);
+});
+
+test('points are picked for each building, one floor at a time', async ({ page }) => {
+  await open(page);
+  // a mid-block building in Ring 2 that uses no points, under its cap
+  const id = await hub(page, () => {
+      const b = __hub.B.find(
+        (b) => b.zone === 'r2' && b.fk && b.np && !b.pts && !b.endA && !b.endB && b.H < b.cap - 25,
+      );
+      return { fk: b.fk, start: b.start };
+    }),
+    read = () =>
+      hub(
+        page,
+        (s) => {
+          const b = __hub.B.find((b) => b.fk === s.fk && b.start === s.start),
+            { H, cap, lim, ptsN, nPts, frac } = b;
+          return { H, cap, lim, ptsN, nPts, frac, saved: (__hub.S.bo[`${s.fk}:${s.start}`] || {}).pts };
+        },
+        id,
+      ),
+    others = () =>
+      hub(
+        page,
+        (s) =>
+          JSON.stringify(__hub.B.filter((b) => b.fk !== s.fk || b.start !== s.start).map((b) => [b.id, b.H, b.gfa])),
+        id,
+      ),
+    was = await read(),
+    rest = await others(),
+    text = page.locator('#ptn');
+  await hub(
     page,
-    (t) => {
-      const b = __hub.B.find((b) => b.fk === t.fk && b.start === t.start),
-        w = b.wb[b.wb.length - 1];
-      return __hub.screen((w[0] + w[1]) / 2, w[3], (w[4] + w[5]) / 2);
+    (s) => {
+      const b = __hub.B.find((b) => b.fk === s.fk && b.start === s.start);
+      __hub.app.sel = { kind: 'b', i: b.i, k: b.k, fk: b.fk, start: b.start, lot: null };
+      const c = document.getElementById('c-outlines');
+      c.click();
+      c.click();
     },
-    t,
+    id,
   );
-  await page.mouse.click(p.x, p.y);
   await settle(page);
-  expect(await hub(page, () => [__hub.sel.fk, __hub.sel.start])).toEqual([t.fk, t.start]);
-  const b = await hub(
+  await expect(text).toHaveText('0 of 6, +0 ft');
+  await expect(page.locator('#ptm')).toBeDisabled();
+
+  // the first point takes it up to the cap and one floor over, and each one after adds a floor
+  let last = null;
+  for (let n = 1; n <= 6; n++) {
+    await page.click('#ptp');
+    await settle(page);
+    await expect(text).toHaveText(`${n} of 6, +${n * 10} ft`);
+    const b = await read();
+    expect([b.ptsN, b.nPts, b.saved, b.lim]).toEqual([n, n, n, b.cap + n * 10]);
+    if (last) expect(b.H).toBe(last.H + 10);
+    last = b;
+  }
+  await expect(page.locator('#ptp')).toBeDisabled();
+  await expect(page.locator('#mbody dl').last()).toContainText('ft with 6 points');
+  // down again: 0 points stands at the cap, with no floor over it
+  for (let n = 5; n >= 0; n--) {
+    await page.click('#ptm');
+    await settle(page);
+  }
+  const none = await read();
+  expect([none.ptsN, none.nPts, none.saved, none.frac]).toEqual([0, 0, 0, 1]);
+  expect(none.H).toBe(last.H - 60);
+  // no other building moved
+  expect(await others()).toBe(rest);
+
+  // it is saved, and stays inside what the board has
+  await page.click('#ptp');
+  await page.click('#ptp');
+  await page.click('#ptp');
+  await settle(page);
+  await open(page, { keepStorage: true });
+  expect((await read()).ptsN).toBe(3);
+  await page.click('#ringBtn');
+  await page.fill('#rglob [data-d="pts"]', '2');
+  await page.click('#rdOK');
+  await settle(page);
+  expect((await read()).ptsN).toBe(2);
+  await page.click('#ringBtn');
+  await page.fill('#rglob [data-d="pts"]', '6');
+  await page.click('#rdOK');
+  await settle(page);
+  expect((await read()).ptsN).toBe(3);
+
+  // a height set by hand can stop it short, and the panel says so
+  await hub(
     page,
-    (t) => {
-      const b = __hub.B.find((b) => b.fk === t.fk && b.start === t.start);
-      return { top: Math.max(b.lim, b.H) + b.tH, fl: __hub.S.towerFl };
+    (s) => {
+      const b = __hub.B.find((b) => b.fk === s.fk && b.start === s.start);
+      __hub.app.sel = { kind: 'b', i: b.i, k: b.k, fk: b.fk, start: b.start, lot: null };
+      const c = document.getElementById('c-outlines');
+      c.click();
+      c.click();
     },
-    t,
+    id,
   );
-  const f = (n) => Math.round(n).toLocaleString('en-US');
-  const lab = page.locator('#labels .lbl.pts', { hasText: 'Tower:' });
-  expect(await lab.innerText()).toBe(`Tower: ${b.fl} floors over the building\n= ${f(b.top)} ft at most`);
-  // the box's top is in the view
-  const top = await hub(
-    page,
-    (t) => {
-      const b = __hub.B.find((b) => b.fk === t.fk && b.start === t.start),
-        w = b.boxes.find((q) => q.kind === 'tower'),
-        P = b.face.pt((w.a0 + w.a1) / 2, (w.v0 + w.v1) / 2);
-      return __hub.screen(P[0], Math.max(b.lim, b.H) + b.tH, P[1]);
-    },
-    t,
+  await settle(page);
+  await page.fill('#ohn', '50');
+  await page.press('#ohn', 'Enter');
+  await settle(page);
+  await expect(page.locator('#mbody')).toContainText(/The height set below stops it at \d+ ft\./);
+  // Back to the ring rules undoes all of it
+  await page.click('#oreset');
+  await settle(page);
+  expect(await read()).toEqual(was);
+});
+
+test('points picked as on or off in an older save still mean all or none', async ({ page }) => {
+  await open(page);
+  const ids = await hub(page, () => {
+    const M = __hub.B.filter((b) => b.zone === 'r2' && b.fk && b.np && !b.endA && !b.endB && !b.cut),
+      key = (b) => `${b.fk}:${b.start}`,
+      on = key(M.find((b) => !b.pts)),
+      off = key(M.find((b) => b.pts)),
+      S = JSON.parse(localStorage.getItem('hub-massing-lab-v2'));
+    S.bo = { [on]: { pts: true }, [off]: { pts: false } };
+    localStorage.setItem('hub-massing-lab-v2', JSON.stringify(S));
+    return [on, off];
+  });
+  await open(page, { keepStorage: true });
+  expect(await hub(page, (ids) => ids.map((id) => __hub.B.find((b) => `${b.fk}:${b.start}` === id).ptsN), ids)).toEqual(
+    [6, 0],
   );
-  expect(top.y).toBeGreaterThan(0);
 });
 
 test('Ring rules side view: the same building across the street, the setback line a V from its centerline', async ({

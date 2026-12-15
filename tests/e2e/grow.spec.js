@@ -122,3 +122,90 @@ test('dragging the slider down and back up keeps the layout', async ({ page }) =
   expect(await state(page)).toEqual(s0);
   expect(await blocks(page)).toEqual(b0);
 });
+
+test('Sections deep goes to 8, and a bigger number is held there', async ({ page }) => {
+  await open(page);
+  const b0 = await blocks(page);
+  await sections(page, 'deep', 12);
+  const s = await state(page),
+    b = await blocks(page);
+  expect(s.sec).toEqual([3, 8]);
+  expect(s.grow).toEqual({ n: 6, s: 6, w: 0, e: 0 });
+  for (const key in b0) {
+    const [i, k] = key.split(',').map(Number);
+    expect(b[`${i},${k + 6}`], `block ${key}`).toBe(b0[key]);
+  }
+});
+
+test('elevated highways have a median and two lanes each way, open where they cross', async ({ page }) => {
+  await open(page);
+  const run = (elev) =>
+    page.evaluate(async (elev) => {
+      window.__hub.S.elev = elev;
+      const c = document.getElementById('c-outlines');
+      c.click();
+      c.click();
+    }, elev);
+  /** The marking boxes on the decks, as [x0, x1, y0, y1, z0, z1]. Every box is 5 faces of 4 points. */
+  const marks = () =>
+    page.evaluate(() => {
+      const A = window.__hub.app.gaccs.get('lane');
+      if (!A) return [];
+      const out = [];
+      for (let q = 0; q < A.p.length; q += 60) {
+        const at = (o) => Array.from({ length: 20 }, (_, j) => A.p[q + j * 3 + o]);
+        out.push([0, 1, 2].flatMap((o) => [Math.min(...at(o)), Math.max(...at(o))]));
+      }
+      return out;
+    });
+  // an elevated train has rails the length of the board in place of lanes: two tracks of two
+  await run({ a3: 'rail' });
+  await settle(page);
+  const rails = await marks(),
+    Z = await page.evaluate(() => window.__hub.G.Z);
+  expect(rails.length).toBe(4);
+  for (const q of rails) expect(q[5] - q[4]).toBeCloseTo(Z, 1);
+
+  await run({ a3: 'hwy', s6: 'hwy' });
+  await settle(page);
+  const m = await marks(),
+    g = await page.evaluate(() => {
+      const { G, S } = window.__hub.app;
+      return {
+        x: G.ax[3] + G.aw[3] / 2,
+        z: G.az[6] + G.sw[6] / 2,
+        wa: G.aw[3] * 0.7,
+        ws: G.sw[6] * 0.7,
+        top: S.elevHwyH + 7,
+      };
+    });
+  // two medians, each in two runs, either side of the crossing
+  const med = m.filter((q) => q[3] - q[2] > 1);
+  expect(med.length).toBe(4);
+  for (const q of m) {
+    expect(q[2]).toBeCloseTo(g.top, 3);
+    // nothing is drawn inside the crossing
+    const inX = q[1] > g.x - g.wa / 2 + 0.01 && q[0] < g.x + g.wa / 2 - 0.01,
+      inZ = q[5] > g.z - g.ws / 2 + 0.01 && q[4] < g.z + g.ws / 2 - 0.01;
+    expect(inX && inZ).toBe(false);
+  }
+  // on the avenue: one dashed line on each side of the median, so two lanes each way
+  const av = m.filter((q) => q[3] - q[2] < 1 && q[5] - q[4] > q[1] - q[0]).map((q) => (q[0] + q[1]) / 2 - g.x),
+    off = [...new Set(av.map((v) => Math.round(v)))].sort((a, b) => a - b);
+  expect(off.length).toBe(2);
+  expect(off[0]).toBe(-off[1]);
+
+  // a close look at the crossing
+  await page.evaluate(({ x, z, top }) => {
+    const a = window.__hub.app,
+      d = a.cam.position.clone().sub(a.ctl.target);
+    a.ctl.target.set(x, top, z);
+    a.cam.position.copy(a.ctl.target).add(d);
+    a.cam.zoom = 8;
+    a.cam.updateProjectionMatrix();
+    a.ctl.update();
+  }, g);
+  await page.mouse.move(700, 790);
+  await settle(page);
+  await expect(page).toHaveScreenshot('highway-crossing.png');
+});

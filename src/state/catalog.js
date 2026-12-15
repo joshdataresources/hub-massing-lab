@@ -67,7 +67,6 @@ export const SF = [
   ['health', 'Health', '#ef4444'],
   ['care', 'Childcare', '#8b5cf6'],
   ['civic', 'Community', '#06b6d4'],
-  ['vac', 'Vacant', '#737373'],
 ];
 
 export let SFN;

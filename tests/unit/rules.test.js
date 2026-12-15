@@ -4,11 +4,11 @@
 import { describe, test, expect } from 'vitest';
 import { original } from './oracle.js';
 import { floorsFor, sumH } from '../../src/rules/floors.js';
-import { alignRow, massing, slopeOf, wallOf } from '../../src/rules/massing.js';
+import { alignRow, heightShare, massing, pointsOf, slopeOf, wallOf } from '../../src/rules/massing.js';
 import { prof } from '../../src/rules/envelope.js';
 import { lotsFor, defSizes, defType } from '../../src/rules/lots.js';
 import { areaSnap } from '../../src/rules/areas.js';
-import { pickSF } from '../../src/rules/storefronts.js';
+import { joinShops, pickSF } from '../../src/rules/storefronts.js';
 import { hash } from '../../src/rules/random.js';
 import { fullLotFloors } from '../../src/state/migrate.js';
 import { DEF } from '../../src/state/defaults.js';
@@ -91,15 +91,15 @@ function buildings() {
           [true, false],
           [false, true],
         ])
-          for (const [pts, tower, frac, swFrac, type] of [
-            [false, false, 1, 1, 'mixed'],
-            [true, false, 0.55, 0.7, 'mixed'],
-            [true, true, 1, 1, 'mixed'],
-            [false, false, 0.8, 0.9, 'res'],
-            [false, false, 1, 1, 'office'],
-            [false, false, 1, 1, 'mfg'],
+          for (const [pts, frac, swFrac, type] of [
+            [false, 1, 1, 'mixed'],
+            [true, 0.55, 0.7, 'mixed'],
+            [true, 1, 1, 'mixed'],
+            [false, 0.8, 0.9, 'res'],
+            [false, 1, 1, 'office'],
+            [false, 1, 1, 'mfg'],
           ])
-            list.push({ r, W, wide, u0, u1, endA, endB, pts, tower, frac, swFrac, type });
+            list.push({ r, W, wide, u0, u1, endA, endB, pts, frac, swFrac, type });
   return list;
 }
 
@@ -111,13 +111,19 @@ describe('massing', () => {
       let cuts = 0;
       for (const b of buildings()) {
         const mine = { ...b },
-          theirs = { ...b };
+          // the original also has towers, which the app dropped: points are the only way above the cap
+          theirs = { ...b, tower: false };
         massing(cfg, mine);
         o.massing(theirs);
         if (mine.cut) cuts++;
         // d2, the setback above the cap, is new. With the default points setback (Ignore) it is d.
         expect(mine.d2).toBe(mine.d);
         delete mine.d2;
+        // ptsN, how many points it uses, is new. On or off, as the original has it, means all or none.
+        expect(mine.ptsN).toBe(theirs.ptsUsed ? cfg.pts : 0);
+        delete mine.ptsN;
+        expect(theirs.tH).toBe(0);
+        for (const k of ['tower', 'tH', 'towerBlocked']) delete theirs[k];
         if (name === 'fullDepthCommercial' && b.type === 'office') {
           // The one intended change: an all-commercial building now fills the whole lot for the
           // number of floors set (here the ring's commercial floors), not on every floor.
@@ -130,7 +136,6 @@ describe('massing', () => {
           +b.endA,
           +b.endB,
           +b.pts,
-          +b.tower,
           b.frac,
           b.type,
           mine.nf,
@@ -159,7 +164,6 @@ test('floors that fill the whole lot: a number from 1 up to the commercial floor
     endA: false,
     endB: false,
     pts: false,
-    tower: false,
     frac: 1,
     swFrac: 1,
     type: 'mixed',
@@ -191,7 +195,6 @@ describe('points setback: Single, Layered, Ignore', () => {
     endA: false,
     endB: false,
     pts: true,
-    tower: false,
     frac: 1,
     swFrac: 1,
     type: 'mixed',
@@ -236,14 +239,80 @@ describe('points setback: Single, Layered, Ignore', () => {
     for (const q of above) expect(q.v0).toBe(b.d2);
     expect(above.length).toBeGreaterThan(0);
   });
+  test('on a corner, the floors above the cap are as wide as the floors they sit on', () => {
+    for (const m of ['ignore', 'single', 'layered']) {
+      const { b, above, upper } = at(m, { endA: true });
+      expect(above.length).toBeGreaterThan(0);
+      const under = upper[upper.length - 1];
+      for (const q of above) expect([q.a0, q.a1]).toEqual([under.a0, under.a1]);
+      if (m === 'layered') expect(b.d2).toBeGreaterThan(b.d);
+    }
+  });
   test('without points nothing rises above the cap, so every mode builds the same', () => {
     const r = ['ignore', 'single', 'layered'].map((m) => at(m, { pts: false }).b);
     expect(r[1].boxes).toEqual(r[0].boxes);
     expect(r[2].boxes).toEqual(r[0].boxes);
   });
-  test('corner buildings set the floors above the cap back from the side street too', () => {
-    const { b, above } = at('layered', { endA: true });
-    for (const q of above) expect(q.a0).toBe(b.u0 + b.d2);
+});
+
+describe('a building that uses points fills its height', () => {
+  test('its share of the allowed height is all of it, the rest draw between the shortest and the full', () => {
+    for (const t of [0, 0.3, 0.99]) {
+      expect(heightShare(DEF, true, t)).toBe(1);
+      expect(heightShare(DEF, false, t)).toBe((DEF.varMin + t * (100 - DEF.varMin)) / 100);
+    }
+  });
+  test('mid-block, every ring and street: to the cap, then six floors straight up', () => {
+    expect(DEF.ptsSetback).toBe('ignore');
+    for (const r of [0, 1, 2])
+      for (const [W, wide] of [
+        [60, false],
+        [80, true],
+      ]) {
+        const b = { r, W, wide, u0: 0, u1: 60, endA: false, endB: false, pts: true, swFrac: 1, type: 'mixed' };
+        b.frac = heightShare(DEF, b.pts, 0);
+        massing(DEF, b);
+        const above = b.boxes.filter((q) => q.kind === 'pts'),
+          upper = b.boxes.filter((q) => q.v0 > 0 && q.kind !== 'pts');
+        expect(b.nPts).toBe(6);
+        expect(b.H).toBeGreaterThan(b.cap + 50);
+        for (const q of [...above, ...upper]) expect(q.v0).toBe(b.d);
+      }
+  });
+  test('with a number picked, each point is one more floor above the cap', () => {
+    for (const r of [0, 1, 2]) {
+      const at = (pts, cfg = DEF) => {
+        const b = {
+          r,
+          W: 80,
+          wide: true,
+          u0: 0,
+          u1: 60,
+          endA: false,
+          endB: false,
+          pts,
+          swFrac: 1,
+          frac: 1,
+          type: 'mixed',
+        };
+        massing(cfg, b);
+        return b;
+      };
+      for (let n = 0; n <= DEF.pts; n++) {
+        const b = at(n);
+        expect([b.ptsN, b.nPts, b.lim]).toEqual([n, n, b.cap + 10 * n]);
+        expect(b.H).toBe(at(0).H + 10 * n);
+      }
+      // true is an older save, or a building the board picked: every point there is
+      expect(at(true).H).toBe(at(DEF.pts).H);
+      // never more than the board has
+      expect(at(6, { ...DEF, pts: 4 }).ptsN).toBe(4);
+      // a site too small to build above its street wall uses none
+      expect(at(3, { ...DEF, minAreaUp: 1e6 }).ptsN).toBe(0);
+    }
+  });
+  test('pointsOf reads a pick, an older save and a missing value', () => {
+    expect([true, false, 0, 2, 9, -1, undefined, null].map((v) => pointsOf(DEF, v))).toEqual([6, 0, 0, 2, 6, 0, 0, 0]);
   });
 });
 
@@ -256,7 +325,6 @@ describe('one street wall per row', () => {
     endA: false,
     endB: false,
     pts: false,
-    tower: false,
     type: 'mixed',
     ...o,
   });
@@ -454,13 +522,14 @@ describe('areaSnap (park and industrial shares)', () => {
   }
 });
 
-test('pickSF (storefront types)', () => {
+test('pickSF (storefront types): the original draw with vacant left out', () => {
   const out = [];
+  // the original has a vacant type with a weight of its own, 0 here
+  const even = { groc: 1, food: 1, shop: 1, serv: 1, health: 1, care: 1, civic: 1, vac: 0 };
   for (const ov of [
-    {},
-    { seed: 7 },
-    { mix: { groc: 5, food: 0, shop: 2, serv: 0, health: 1, care: 0, civic: 0, vac: 3 } },
-    { mix: { groc: 0, food: 0, shop: 0, serv: 0, health: 0, care: 0, civic: 0, vac: 0 } },
+    { mix: even },
+    { seed: 7, mix: even },
+    { mix: { groc: 5, food: 0, shop: 2, serv: 0, health: 1, care: 0, civic: 0, vac: 0 } },
   ]) {
     const { o, cfg } = run(ov);
     for (let q = 0; q < 24; q++) {
@@ -470,4 +539,64 @@ test('pickSF (storefront types)', () => {
     }
   }
   expect(out).toMatchSnapshot();
+  expect(out).not.toContain('vac');
+});
+
+test('pickSF never leaves a shop without a type', () => {
+  const none = { seed: 1, mix: { groc: 0, food: 0, shop: 0, serv: 0, health: 0, care: 0, civic: 0 } },
+    // a save from when vacant was a type
+    old = { seed: 1, mix: { ...none.mix, shop: 1, vac: 50 } },
+    draw = (cfg) => new Set(Array.from({ length: 200 }, (_, q) => pickSF(cfg, q % 9, q % 12, q % 4, q)));
+  // with every weight at 0, each type is as likely as the next
+  expect([...draw(none)].sort()).toEqual(['care', 'civic', 'food', 'groc', 'health', 'serv', 'shop']);
+  expect([...draw(old)]).toEqual(['shop']);
+});
+
+describe('joinShops', () => {
+  const all = () => true;
+
+  test('joins neighbors of one type along a floor and keeps the rest apart', () => {
+    expect(joinShops([['a', 'a', 'b', 'a']], all)).toEqual({
+      shops: [
+        { t: 'a', q0: 0, q1: 2, j0: 0, j1: 0 },
+        { t: 'b', q0: 2, q1: 3, j0: 0, j1: 0 },
+        { t: 'a', q0: 3, q1: 4, j0: 0, j1: 0 },
+      ],
+      links: [],
+    });
+  });
+
+  test('makes one taller shop of the same stretch on floors above each other', () => {
+    const { shops, links } = joinShops(
+      [
+        ['a', 'b'],
+        ['a', 'c'],
+        ['a', 'b'],
+      ],
+      all,
+    );
+    expect(shops[0]).toEqual({ t: 'a', q0: 0, q1: 1, j0: 0, j1: 2 });
+    // b is on floors 1 and 3 with c between them, so it stays two shops
+    expect(shops.filter((q) => q.t === 'b')).toHaveLength(2);
+    expect(links).toEqual([]);
+  });
+
+  test('links stretches that only partly overlap', () => {
+    const { shops, links } = joinShops(
+      [
+        ['a', 'a', 'a'],
+        ['b', 'a', 'a'],
+      ],
+      all,
+    );
+    expect(shops).toHaveLength(3);
+    expect(links).toEqual([{ t: 'a', q0: 1, q1: 3, j: 0 }]);
+  });
+
+  test('does not join across a setback or a floor without shops', () => {
+    expect(joinShops([['a'], ['a']], () => false).shops).toHaveLength(2);
+    const gap = joinShops([['a'], null, ['a']], all);
+    expect(gap.shops).toHaveLength(2);
+    expect(gap.links).toEqual([]);
+  });
 });

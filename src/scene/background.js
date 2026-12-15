@@ -53,6 +53,9 @@ export function init() {
   scene.add(mesh);
 }
 
+/** The waves, so an export can leave them out. */
+export const background = () => mesh;
+
 /** Called every frame before rendering. */
 export function tickBackground() {
   if (!mesh) return;

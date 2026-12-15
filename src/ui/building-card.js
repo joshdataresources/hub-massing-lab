@@ -1,6 +1,8 @@
 import { app } from '../app.js';
+import { railAt } from '../layout/decks.js';
 import { blockHasEmpty, emptyBlock, fillBlock, isE, moveBy, readGroups, setBo, setLots } from '../layout/groups.js';
 import { autoZones } from '../layout/hub.js';
+import { shopTypes } from '../rules/storefronts.js';
 import { rebuild } from '../scene/build.js';
 import { highlight } from '../scene/highlight.js';
 import { FN, SF, SFN, TYPES, ZCOL, ZN } from '../state/catalog.js';
@@ -25,19 +27,17 @@ export function statsHTML(list, lotArea) {
     sw = nb.map((b) => b.swBuilt);
   const sf = nb.reduce((a, b) => a + b.storefronts, 0),
     up = nb.reduce((a, b) => a + b.upperCom, 0),
-    small = nb.filter((b) => b.small).length,
-    tw = nb.filter((b) => b.tH).length;
+    small = nb.filter((b) => b.small).length;
   return `<dl><dt>Buildings</dt><dd>${nb.length} new, ${hold} holdouts${list.some((b) => b.type === 'exist') ? `, ${list.filter((b) => b.type === 'exist').length} existing` : ''}</dd>
  ${nb.length ? `<dt>Height</dt><dd>${fmt(Math.min(...hs))} to ${fmt(Math.max(...hs))} ft, median ${fmt(median(hs))} ft</dd><dt>Street wall</dt><dd>${fmt(Math.min(...sw))} to ${fmt(Math.max(...sw))} ft built</dd>` : ''}
- ${tw ? `<dt>Towers</dt><dd>${tw}</dd>` : ''}
- <dt>Storefronts</dt><dd>${sf} on the ground floor${up ? `, ${up} commercial units above` : ''}</dd>
+ <dt>Storefronts</dt><dd>${sf} bays on the ground floor${up ? `, ${up} on the floors above` : ''}</dd>
  ${app.S.minAreaUp > 0 && nb.length ? `<dt>Small sites</dt><dd>${small} of ${nb.length} stop at the street wall</dd>` : ''}
  <dt>Floor area</dt><dd>${fmt(gfa)} sq ft${lotArea ? `, FAR ${(gfa / lotArea).toFixed(1)}` : ''}</dd></dl>${mixHTML(nb)}`;
 }
 
 export function mixHTML(nb) {
   const c = {};
-  nb.forEach((b) => (b.sfTypes || []).forEach((t) => (c[t] = (c[t] || 0) + 1)));
+  nb.forEach((b) => shopTypes(b).forEach((t) => (c[t] = (c[t] || 0) + 1)));
   const tot = Object.values(c).reduce((a, v) => a + v, 0);
   if (!tot) return '';
   const ts = SF.filter((t) => c[t[0]]);
@@ -105,10 +105,16 @@ export function card() {
       app.sel = null;
       return card();
     }
-    el.innerHTML = `<h3>Station ${app.sel.idx + 1}</h3><p class="where">Drag the pin to move it. It snaps to the nearest intersection. ${app.S.stations.length > 1 ? `There are ${app.S.stations.length} stations. The hub center sits between them unless you moved it.` : ''}</p><label class="chk"><input type="checkbox" id="rf" ${app.S.ringFollow ? 'checked' : ''}>Rings follow the pins</label>${app.S.stations.length > 1 ? '<div class="btns"><button class="btn" id="rmst">Remove this station</button></div>' : ''}`;
+    const up = q[2] === 'e',
+      on = railAt(app.S.elev, q);
+    el.innerHTML = `<h3>Station ${app.sel.idx + 1}</h3><p class="where">Drag the pin to move it. It snaps to the nearest intersection. ${app.S.stations.length > 1 ? `There are ${app.S.stations.length} stations. The hub center sits between them unless you moved it.` : ''}</p><label class="chk"><input type="checkbox" id="stEl" ${up ? 'checked' : ''}>Elevated</label>${up ? `<p class="note chkn" id="stElN">${on ? `It sits on the elevated rail line along this ${on[0] === 'a' ? 'avenue' : 'street'}.` : 'No elevated rail line runs through this corner yet. Add one with Features.'}</p>` : ''}<label class="chk"><input type="checkbox" id="rf" ${app.S.ringFollow ? 'checked' : ''}>Rings follow the pins</label>${app.S.stations.length > 1 ? '<div class="btns"><button class="btn" id="rmst">Remove this station</button></div>' : ''}`;
     $('rf').onchange = (e) => {
       app.S.ringFollow = e.target.checked;
       save();
+    };
+    $('stEl').onchange = (e) => {
+      app.S.stations[app.sel.idx] = e.target.checked ? [q[0], q[1], 'e'] : [q[0], q[1]];
+      rebuild();
     };
     if ($('rmst'))
       $('rmst').onclick = () => {
@@ -290,7 +296,7 @@ export function card() {
  <div class="crow frow"><span>Lots</span><span class="step"><button id="lm" aria-label="One lot fewer">−</button><span>${b.n} ${b.n > 1 ? 'lots' : 'lot'}, ${fmt(fr)} ft</span><button id="lp" aria-label="One lot more">+</button></span></div>
  <div class="crow frow"><span>Move</span><span class="step"><button id="mvl" aria-label="Move one lot back">←</button><span>along the ${b.face.front === 'avenue' ? 'avenue' : 'street'}</span><button id="mvr" aria-label="Move one lot forward">→</button></span></div>
  <p class="note" style="margin:0 0 6px">Lots are added and moved along the ${b.face.front === 'avenue' ? 'avenue' : 'street'} it fronts, only into empty lots on this block. You can also drag the building itself. Drag anywhere else to move the view.</p>
- <div class="crow">${app.S.pts > 0 ? `<label class="chk"><input type="checkbox" id="cp" ${b.pts ? 'checked' : ''}>Uses points</label>` : ''}${app.S.tower && b.r === 0 ? `<label class="chk"><input type="checkbox" id="ct" ${b.tower ? 'checked' : ''}>Tower</label>` : ''}</div>
+ ${app.S.pts > 0 ? `<div class="crow frow"><span>Points</span><span class="step"><button id="ptm" aria-label="One point fewer" ${b.pts > 0 ? '' : 'disabled'}>−</button><span id="ptn" aria-live="polite">${b.pts} of ${app.S.pts}, +${b.pts * 10} ft</span><button id="ptp" aria-label="One point more" ${b.pts < app.S.pts ? '' : 'disabled'}>+</button></span></div>${ptsNote(b)}` : ''}
  <div class="crow frow"><label for="bvar">Variance</label><select id="bvar"><option value="">None, block rules</option>${['r1', 'r2', 'r3'].map((v) => `<option value="${v}" ${(app.S.bo[b.fk + ':' + b.start] || {}).ring === v ? 'selected' : ''}>${ZN[v][0]} rules</option>`).join('')}</select></div>${b.variance ? `<p class="note warn" style="margin:0 0 8px">Variance: ${b.variance}.</p>` : ''}
  ${b.endA || b.endB ? `<div class="row"><span>Corner faces</span><div class="seg" role="group" aria-label="Corner faces"><button id="fav" aria-pressed="${b.src !== 3}">Avenue</button><button id="fst" aria-pressed="${b.src === 3}">Side street</button></div></div>` : ''}
  <div class="own"><p class="eyebrow">This building only</p>
@@ -304,9 +310,9 @@ export function card() {
  <dt>Multiple</dt><dd>${b.m} (${b.wide ? 'wide' : 'narrow'} street, ${z[0]})</dd>
  <dt>Street wall</dt><dd>${fmt(b.swA)} ft allowed (${swHow}), ${fmt(b.swBuilt)} ft built${rowWall ? ', shared with its row' : ''}</dd>
  <dt>Setback</dt><dd>${b.nf > b.np ? (b.d2 > b.d + 0.05 ? `${b.d.toFixed(1)} ft above the street wall, ${b.d2.toFixed(1)} ft above the cap, slope ${b.slope}:1` : `${b.d.toFixed(1)} ft, one step above the street wall, slope ${b.slope}:1`) : 'None, the building stays under the street wall'}</dd>
- <dt>Height</dt><dd>${fmt(b.H)} ft of ${fmt(b.cap)} ft cap${b.ptsUsed ? `, ${fmt(b.lim)} ft with points` : ''}${b.tH ? `, tower to ${fmt(b.Hall)} ft` : ''}${b.cut ? '. Trimmed so the upper floors fit behind the slope and rear yard' : ''}${b.towerBlocked ? `. <span class="warn">A tower needs ${fmt(app.S.towerArea)} sq ft of lot</span>` : ''}</dd>
- <dt>Floors</dt><dd>${[b.nCom && `${b.nCom} commercial at ${app.S.comH} ft`, b.nOff && `${b.nOff} office at ${app.S.comH} ft`, b.nMfg && `${b.nMfg} manufacturing at ${app.S.mfgH} ft`, b.nRes && `${b.nRes} residential at ${app.S.resH} ft`].filter(Boolean).join(', ')}${b.nPts ? `. Top ${b.nPts} in points height` : ''}${b.tH ? `. Tower adds ${app.S.towerFl}` : ''}</dd>
- <dt>Storefronts</dt><dd>${b.storefronts ? `${b.storefronts} on the ground floor, ${fmt(fr / b.bays)} ft each` : 'None on the ground floor'}${b.upperCom ? `, ${b.upperCom} commercial units above` : ''}</dd>
+ <dt>Height</dt><dd>${fmt(b.H)} ft of ${fmt(b.cap)} ft cap${b.ptsN ? `, ${fmt(b.lim)} ft with ${b.ptsN} ${b.ptsN > 1 ? 'points' : 'point'}` : ''}${b.cut ? '. Trimmed so the upper floors fit behind the slope and rear yard' : ''}</dd>
+ <dt>Floors</dt><dd>${[b.nCom && `${b.nCom} commercial at ${app.S.comH} ft`, b.nOff && `${b.nOff} office at ${app.S.comH} ft`, b.nMfg && `${b.nMfg} manufacturing at ${app.S.mfgH} ft`, b.nRes && `${b.nRes} residential at ${app.S.resH} ft`].filter(Boolean).join(', ')}${b.nPts ? `. Top ${b.nPts} in points height` : ''}</dd>
+ <dt>Storefronts</dt><dd>${b.storefronts ? `${b.storefronts} ${b.storefronts > 1 ? 'bays' : 'bay'} on the ground floor, ${fmt(fr / b.bays)} ft each` : 'None on the ground floor'}${b.upperCom ? `, ${b.upperCom} on the floors above` : ''}</dd>
  <dt>Rear yard</dt><dd>${b.rear} ft, above floor ${Math.min(b.full, b.np)}</dd>
  <dt>Floor area</dt><dd>${fmt(b.gfa)} sq ft, FAR ${(b.gfa / b.area).toFixed(1)} on its lot</dd></dl>${comPickers(b)}`;
   el.querySelectorAll('.sfgrid select').forEach(
@@ -314,8 +320,7 @@ export function card() {
       (x.onchange = () => {
         const j = +(x.dataset.j || 0),
           key = j ? `${b.fk}:${b.start}:${j}:${x.dataset.q}` : `${b.fk}:${b.start}:${x.dataset.q}`;
-        if (x.value) app.S.sf[key] = x.value;
-        else delete app.S.sf[key];
+        app.S.sf[key] = x.value;
         rebuild();
       }),
   );
@@ -335,20 +340,15 @@ export function card() {
     $('mvl').disabled = !isE(readGroups(b.fk, b.gi)[b.gi - 1]);
     $('mvr').disabled = !isE(readGroups(b.fk, b.gi)[b.gi + 1]);
   }
-  if ($('cp'))
-    $('cp').onchange = (e) => {
-      setBo(b, {
-        pts: e.target.checked,
-      });
+  if ($('ptn')) {
+    // Points sit on top of the cap, so a height set by hand gives way to the number picked here
+    const pick = (n) => {
+      setBo(b, { pts: clamp(n, 0, app.S.pts), frac: null });
       rebuild();
     };
-  if ($('ct'))
-    $('ct').onchange = (e) => {
-      setBo(b, {
-        tower: e.target.checked,
-      });
-      rebuild();
-    };
+    $('ptm').onclick = () => pick(b.pts - 1);
+    $('ptp').onclick = () => pick(b.pts + 1);
+  }
   // buildings that share this one's street wall: the new buildings on its frontage, or itself
   const rowMates = () => (b.swRow != null ? app.B.filter((x) => x.fk === b.fk && x.swRow != null) : [b]);
   const own = (k, v) => {
@@ -395,6 +395,7 @@ export function card() {
         const k = b.fk + ':' + b.start,
           o = app.S.bo[k] || {};
         delete o.frac;
+        delete o.pts;
         delete o.swFrac;
         delete o.label;
         // the street wall belongs to the whole row when the row shares one
@@ -404,9 +405,18 @@ export function card() {
   }
 }
 
+/** Why a building shows fewer floors than its points allow, when it does. */
+function ptsNote(b) {
+  if (!b.ptsN && b.pts)
+    return '<p class="note">This site is too small to build above its street wall, so points add nothing.</p>';
+  // a whole floor still fits under the height its points allow
+  if (!b.ptsN || b.H + app.S.resH > b.lim + 0.01) return '';
+  return `<p class="note">${b.cut ? `Not every floor fits here. The setback and rear yard stop it at ${fmt(b.H)} ft.` : `The height set below stops it at ${fmt(b.H)} ft.`}</p>`;
+}
+
 /**
  * A use for each bay of each commercial floor, top floor first, bays in order along the street.
- * The ground floor holds storefronts. Floors above start as upper commercial until a use is picked.
+ * Each starts with a type from the mix. A type picked here stays.
  */
 function comPickers(b) {
   const rows = [];
@@ -416,18 +426,16 @@ function comPickers(b) {
     else if (j > 0 && b.sfUp && b.sfUp[j]) rows.push({ j, types: b.sfUp[j] });
   });
   if (!rows.length) return '';
-  const opts = (j, t) =>
-    (j ? [['', 'Upper commercial'], ...SF] : SF)
-      .map((o) => `<option value="${o[0]}" ${o[0] === (t || '') ? 'selected' : ''}>${o[1]}</option>`)
-      .join('');
-  return `<p class="note" style="margin:12px 0 6px">Commercial floors, bay by bay along the street. Turn on Storefront colors to see them on the board.</p>${rows
+  const opts = (t) =>
+    SF.map((o) => `<option value="${o[0]}" ${o[0] === t ? 'selected' : ''}>${o[1]}</option>`).join('');
+  return `<p class="note" style="margin:12px 0 6px">Commercial floors, bay by bay along the street. Neighbors of the same type join into one shop. Turn on Storefront colors to see them on the board.</p>${rows
     .reverse()
     .map(
       ({ j, types }) =>
         `<div class="sffloor"><span class="sfl">${j ? `Floor ${j + 1}` : 'Ground floor'}</span><div class="sfgrid">${types
           .map(
             (t, q) =>
-              `<label><span class="sw" style="background:${t ? SFN[t][2] : 'var(--f3)'}"></span><select data-j="${j}" data-q="${q}" aria-label="${j ? `Floor ${j + 1}` : 'Ground floor'}, bay ${q + 1}">${opts(j, t)}</select></label>`,
+              `<label><span class="sw" style="background:${SFN[t][2]}"></span><select data-j="${j}" data-q="${q}" aria-label="${j ? `Floor ${j + 1}` : 'Ground floor'}, bay ${q + 1}">${opts(t)}</select></label>`,
           )
           .join('')}</div></div>`,
     )

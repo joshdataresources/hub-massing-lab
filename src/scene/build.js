@@ -3,14 +3,16 @@ import { app } from '../app.js';
 import { genBlock } from '../layout/generate.js';
 import { layout, waterSides, WATER_REACH } from '../layout/grid.js';
 import { blockHasEmpty, emptyBlock } from '../layout/groups.js';
-import { interXY } from '../layout/hub.js';
+import { hwyDeck, railAt, railDeck, runs } from '../layout/decks.js';
+import { PLATFORM, interXY } from '../layout/hub.js';
 import { gbox } from './accum.js';
 import { roomFactor, size } from './cameras.js';
 import { clearGroup, geom, lineSeg } from './geometry.js';
-import { highlight, towerTop } from './highlight.js';
-import { C, floorTex } from './materials.js';
+import { highlight } from './highlight.js';
+import { C, PTS_GLASS, floorTex } from './materials.js';
 import { renderDims, renderTags } from './overlays.js';
 import { ocam, renderer, scene, sun } from './renderer.js';
+import { shopTypes } from '../rules/storefronts.js';
 import { ZVOL } from '../state/catalog.js';
 import { save } from '../state/save.js';
 import { ghosting, selList } from '../state/selection.js';
@@ -74,31 +76,93 @@ export function build() {
     }
   }
   for (let k = 0; k < app.G.nbz; k++) for (let i = 0; i < app.G.nbx; i++) genBlock(i, k);
-  for (const key in app.S.elev || {}) {
+  // elevated lines on the board: the deck's middle c and width w, across the street it runs along
+  const lines = Object.keys(app.S.elev || {}).flatMap((key) => {
     const kind = app.S.elev[key],
       isA = key[0] === 'a',
       idx = +key.slice(1);
-    if (isA ? idx > app.G.nbx : idx > app.G.nbz) continue;
-    const sw0 = isA ? app.G.aw[idx] : app.G.sw[idx],
-      c = (isA ? app.G.ax[idx] : app.G.az[idx]) + sw0 / 2,
-      w = sw0 * (kind === 'hwy' ? 0.7 : 0.45),
-      h = kind === 'hwy' ? app.S.elevHwyH : app.S.elevRailH,
-      len = isA ? Z : W;
-    const bx = (a0, a1, c0, c1, y0, y1) =>
-      isA ? gbox(c0, c1, a0, a1, y0, y1, 'elevS') : gbox(a0, a1, c0, c1, y0, y1, 'elevS');
+    if (isA ? idx > app.G.nbx : idx > app.G.nbz) return [];
+    const sw0 = isA ? app.G.aw[idx] : app.G.sw[idx];
+    return [
+      {
+        kind,
+        isA,
+        c: (isA ? app.G.ax[idx] : app.G.az[idx]) + sw0 / 2,
+        w: sw0 * (kind === 'hwy' ? 0.7 : 0.45),
+      },
+    ];
+  });
+  /** Boxes on an elevated line: a runs along it, c across it. */
+  const along =
+    (isA) =>
+    (a0, a1, c0, c1, y0, y1, col = 'elevS') =>
+      isA ? gbox(c0, c1, a0, a1, y0, y1, col) : gbox(a0, a1, c0, c1, y0, y1, col);
+  /** Two tracks on a rail deck. The rails run through a crossing with another line, and the ties stop for it. */
+  const tracks = (bx, a0, a1, c, w, top, gaps) => {
+    const { tracks: mid, gauge, tie } = railDeck(w);
+    for (const m of mid) {
+      for (const [a, b] of runs(a0, a1, gaps))
+        for (let x = a + 4; x + 3 <= b; x += 12) bx(x, x + 3, c + m - tie / 2, c + m + tie / 2, top, top + 0.6, 'tie');
+      for (const s of [-1, 1]) {
+        const r = c + m + (s * gauge) / 2;
+        bx(a0, a1, r - 0.5, r + 0.5, top, top + 1.3, 'lane');
+      }
+    }
+  };
+  for (const { kind, isA, c, w } of lines) {
+    const h = kind === 'hwy' ? app.S.elevHwyH : app.S.elevRailH,
+      len = isA ? Z : W,
+      bx = along(isA),
+      // where another line of the same kind crosses
+      gaps = lines.filter((q) => q.kind === kind && q.isA !== isA).map((q) => [q.c - q.w / 2, q.c + q.w / 2]);
     bx(-len / 2, len / 2, c - w / 2, c + w / 2, h, h + (kind === 'hwy' ? 7 : 5));
     for (let a = -len / 2 + 30; a < len / 2 - 10; a += 90) {
       bx(a - 3, a + 3, c - w / 2 + 3, c - w / 2 + 9, 0, h);
       bx(a - 3, a + 3, c + w / 2 - 9, c + w / 2 - 3, 0, h);
     }
+    if (kind !== 'hwy') {
+      tracks(bx, -len / 2, len / 2, c, w, h + 5, gaps);
+      continue;
+    }
+    // A raised median and a dashed line between each direction's two lanes, open where highways cross.
+    const { median, lines: lanes } = hwyDeck(w),
+      top = h + 7,
+      lw = Math.max(1, w * 0.012);
+    for (const [a, b] of runs(-len / 2, len / 2, gaps)) {
+      bx(a, b, c - median / 2, c + median / 2, top, top + 3, 'lane');
+      for (const q of lanes)
+        for (let x = a + 15; x + 30 <= b; x += 70) bx(x, x + 30, c + q - lw, c + q + lw, top, top + 0.5, 'lane');
+    }
   }
   for (const q of app.S.stations || [])
     if (q[2] === 'e' && q[0] <= app.G.nbx && q[1] <= app.G.nbz) {
-      const [x, z] = interXY(q),
-        h = app.S.elevRailH;
-      gbox(x - 18, x + 18, z - 120, z + 120, h, h + 14, 'elevS');
-      gbox(x - 4, x + 4, z - 100, z - 92, 0, h, 'elevS');
-      gbox(x - 4, x + 4, z + 92, z + 100, 0, h, 'elevS');
+      // A platform on each side of the rail line at its corner, under a roof. With no line there yet, it
+      // brings its own piece of deck and track, along the avenue.
+      const on = railAt(app.S.elev, q),
+        isA = !on || on[0] === 'a',
+        bx = along(isA),
+        [x, z] = interXY(q),
+        [m, c] = isA ? [z, x] : [x, z],
+        street = isA ? app.G.aw[q[0]] : app.G.sw[q[1]],
+        w = (on ? street : Math.min(street, app.S.avenue)) * 0.45,
+        h = app.S.elevRailH,
+        p = 0.3 * w,
+        { len, up, roof } = PLATFORM;
+      if (!on) {
+        bx(m - len / 2, m + len / 2, c - w / 2, c + w / 2, h, h + 5);
+        tracks(bx, m - len / 2, m + len / 2, c, w, h + 5, []);
+      }
+      for (const s of [-1, 1]) {
+        // the platform, from the deck's edge out
+        const side = (a0, a1, d0, d1, y0, y1, col) =>
+          bx(a0, a1, c + Math.min(s * d0, s * d1), c + Math.max(s * d0, s * d1), y0, y1, col);
+        side(m - len / 2, m + len / 2, w / 2, w / 2 + p, h, h + up);
+        for (let a = -len / 2 + 15; a < len / 2; a += 70) {
+          side(m + a - 2, m + a + 2, w / 2 + p - 5, w / 2 + p - 1, 0, h);
+          side(m + a - 0.75, m + a + 0.75, w / 2 + p - 4, w / 2 + p - 2.5, h + up, h + roof);
+        }
+        side(m - len / 2, m + len / 2, w / 2 - 2, w / 2 + p + 1, h + roof, h + roof + 2, 'lane');
+      }
     }
   for (let i = 0; i <= app.G.nbx; i++)
     if (app.G.aw[i] >= 75) {
@@ -134,6 +198,8 @@ export function build() {
           : new THREE.MeshLambertMaterial({
               color: C[k],
               map: floorTex,
+              // floors won with points are glass, so the bonus reads apart from the building under it
+              ...(k === 'pts' && { transparent: true, opacity: PTS_GLASS }),
             }),
       );
     m.castShadow = !gh;
@@ -326,7 +392,7 @@ export function build() {
     ht = 0,
     sf = 0;
   for (const b of app.B) {
-    (b.sfTypes || []).forEach((t) => (app.boardSF[t] = (app.boardSF[t] || 0) + 1));
+    shopTypes(b).forEach((t) => (app.boardSF[t] = (app.boardSF[t] || 0) + 1));
     if (b.Hall > ht) ht = b.Hall;
     if (b.r >= 0 && b.type !== 'exist' && b.type !== 'ind') {
       gfa += b.gfa;
@@ -379,8 +445,8 @@ export function focusSel() {
     }
   // Inspect on one new building: a three-quarter view from its street, with room for the dimensions
   const one = app.S.tool === 'inspect' && app.sel.kind === 'b' && L[0].face && L[0].swA != null,
-    // room for the envelope, and for a tower's box above it
-    top = one ? Math.max(a[3], L[0].lim + 40, L[0].tH > 0 ? towerTop(L[0]) + 40 : 0) : a[3];
+    // room for the envelope
+    top = one ? Math.max(a[3], L[0].lim + 40) : a[3];
   const c = new THREE.Vector3((a[0] + a[1]) / 2, one ? top / 2.4 : a[3] / 3, (a[4] + a[5]) / 2),
     d = c.clone().sub(app.ctl.target);
   app.ctl.target.add(d);

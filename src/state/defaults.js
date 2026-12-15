@@ -44,9 +44,9 @@ export const DEF = {
   swFN: [120, 90, 60],
   swFW: [200, 160, 100],
   pts: 6,
-  ptsSetback: 'layered',
-  // marks a save made since Layered became the default (see migrate.js)
-  ptsSetbackV: 1,
+  ptsSetback: 'ignore',
+  // the points setback default's version in a save (see migrate.js): 1 Layered, 2 Ignore, straight up
+  ptsSetbackV: 2,
   // the ring defaults' version in a save (see migrate.js): 1 the table of 2026-12-13, 2 the wide
   // multiples matching the narrow ones
   rulesV: 2,
@@ -91,11 +91,6 @@ export const DEF = {
   ringView: 'side',
   varMin: 55,
   ptsShare: 20,
-  tower: true,
-  towerPct: 25,
-  towerShare: 35,
-  towerArea: 6000,
-  towerFl: 12,
   lotsMin: [2, 2, 1],
   lotsMax: [6, 4, 3],
   hold: [10, 20, 35],
@@ -126,7 +121,6 @@ export const DEF = {
     health: 1,
     care: 1,
     civic: 1,
-    vac: 1,
   },
   sf: {},
   ptab: 'board',

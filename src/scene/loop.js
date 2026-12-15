@@ -1,6 +1,6 @@
 import THREE from '../three-global.js';
 import { app } from '../app.js';
-import { centerXY, interXY } from '../layout/hub.js';
+import { centerXY, interXY, stationY } from '../layout/hub.js';
 import { tickBackground } from './background.js';
 import { fitLabels } from './cameras.js';
 import { computeAnchor, selRect } from './highlight.js';
@@ -22,14 +22,10 @@ export function init() {
       pinsEl.hidden = app.S.tool === 'eye';
       if (!pinsEl.hidden)
         [...pinsEl.children].forEach((el) => {
-          const q =
-            el.dataset.kind === 'center'
-              ? centerXY()
-              : app.S.stations && app.S.stations[+el.dataset.idx]
-                ? interXY(app.S.stations[+el.dataset.idx])
-                : null;
+          const st = el.dataset.kind === 'station' && app.S.stations && app.S.stations[+el.dataset.idx],
+            q = el.dataset.kind === 'center' ? centerXY() : st ? interXY(st) : null;
           if (!q) return;
-          pv.set(q[0], 1, q[1]).project(app.cam);
+          pv.set(q[0], Math.max(1, st ? stationY(st) : 0), q[1]).project(app.cam);
           el.hidden = pv.z > 1 || pv.z < -1;
           el.style.left = ((pv.x + 1) / 2) * app.VW + 'px';
           el.style.top = ((1 - pv.y) / 2) * app.VH + 'px';

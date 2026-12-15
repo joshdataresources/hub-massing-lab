@@ -125,8 +125,8 @@ export function colKey(kind, r, type) {
   if (kind === 'pts') return 'pts';
   if (kind === 'row') return 'row';
   if (kind === 'ind') return 'ind';
-  if (app.S.colorBy === 'ring') return 'g' + (kind === 'tower' ? 0 : r);
-  if (kind === 'res' || kind === 'tower')
+  if (app.S.colorBy === 'ring') return 'g' + r;
+  if (kind === 'res')
     return type === 'mixed' ? 'resMix' : type === 'mfg' ? 'resMfg' : type === 'office' ? 'off' : 'res';
   return kind;
 }

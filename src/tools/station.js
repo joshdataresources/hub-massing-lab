@@ -165,7 +165,8 @@ export function init() {
       });
       const cur = app.S.stations[d.idx];
       if (cur && (cur[0] !== bi || cur[1] !== bj)) {
-        app.S.stations[d.idx] = [bi, bj];
+        // a move keeps an elevated station elevated
+        app.S.stations[d.idx] = [bi, bj, ...cur.slice(2)];
         if (app.S.ringFollow && app.S.centerAuto) autoZones('follow');
         rebuild();
       }

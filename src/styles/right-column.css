@@ -200,7 +200,7 @@
   z-index: 4;
   left: 104px;
   right: 384px;
-  bottom: calc(44px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(26px + var(--legend, 18px) + env(safe-area-inset-bottom, 0px));
   max-height: 42%;
   display: flex;
   flex-direction: column;
@@ -221,13 +221,81 @@
   color: var(--mute);
   font-size: 12px;
 }
-.attrdock .scroll {
+.attrdock .abody {
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
+}
+.attrdock .attt {
+  margin: 12px 0 4px;
+}
+.attrdock .attt:first-child {
+  margin-top: 0;
 }
 .attrdock .note {
-  flex: none;
-  margin: 6px 0 0;
+  margin: 10px 0 0;
+}
+/* every rule takes more room than the map leaves, so the table scrolls sideways and the rings stay in view */
+.rt.rt2.at {
+  width: 100%;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+/* headings wrap as tight as their words, so more rules fit */
+.rt.rt2.at th {
+  white-space: normal;
+}
+.rt.rt2.at th.grp {
+  max-width: 96px;
+}
+.rt.rt2.at th.roomy {
+  min-width: 68px;
+}
+.rt.rt2.at td {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.rt.rt2.at tbody td,
+.rt.rt2.at tr.nw th,
+.rt.rt2.at th[rowspan] {
+  border-bottom: 1px solid var(--hair);
+}
+.rt.rt2.at tbody tr + tr td {
+  border-top: 0;
+}
+.rt.rt2.at th:first-child[rowspan],
+.rt.rt2.at td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.slid .rt.rt2.at th:first-child[rowspan],
+.slid .rt.rt2.at td:first-child {
+  background: var(--elev);
+}
+/* the rules that cover the whole board, as many to a line as fit */
+.aglob {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 4px 24px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+.aglob div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.aglob dt {
+  color: var(--mute);
+}
+.aglob dd {
+  margin: 0;
+  white-space: nowrap;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 #attrBody tr {
   cursor: pointer;
@@ -237,6 +305,12 @@
 }
 #attrBody tr.on td {
   background: rgba(67, 126, 252, 0.14);
+}
+.slid #attrBody tr:hover td:first-child {
+  background: linear-gradient(var(--soft) 0 0), var(--elev);
+}
+.slid #attrBody tr.on td:first-child {
+  background: linear-gradient(rgba(67, 126, 252, 0.14) 0 0), var(--elev);
 }
 @media (max-width: 760px) {
   .attrdock {

@@ -1,10 +1,13 @@
 import { app } from '../app.js';
+import { download, svgBlob } from '../export/download.js';
+import { sheetFile, viewFile } from '../export/section-sheet.js';
 import { lotsFor } from '../rules/lots.js';
 import { slopeOf } from '../rules/massing.js';
 import { rebuild } from '../scene/build.js';
 import { DEF } from '../state/defaults.js';
 import { save } from '../state/save.js';
 import { attrNote, profiles } from './attribute-table.js';
+import { GLOBALS, RESULTS, lotsNeeded, ringCols, ringName, twoRowHead } from './ring-cols.js';
 import { isoSvg, pairSvg } from './section-svg.js';
 import { syncUI } from './sync.js';
 import { $ } from '../util.js';
@@ -43,80 +46,11 @@ export function withD(fn) {
   }
 }
 
-// Ring rules inputs, laid out like the attribute table: one row per ring, one column per rule,
-// in the attribute table's order. k is one key per ring, or a [narrow, wide] pair of keys that
-// takes two columns under one heading. h is the column heading, l the input's spoken label. ro marks a
-// read-only narrow and wide pair: the slope, which follows the multiples.
-export function dlgCols() {
-  const fx = app.S.swMode === 'fixed',
-    pc = app.S.comMode === 'pct';
-  return [
-    { k: 'minLotSF', h: 'Smallest lot,<br>sq ft', l: 'Smallest lot per building, sq ft', st: 500 },
-    { k: 'lotsMax', h: 'Most<br>lots', l: 'Most lots per building', st: 1 },
-    { k: ['mN', 'mW'], h: 'Street wall multiple', l: 'Street wall multiple', st: 0.05 },
-    ...(fx ? [{ k: ['swFN', 'swFW'], h: 'Fixed street wall, ft', l: 'Fixed street wall, ft', st: 5 }] : []),
-    { k: 'minWallR', h: 'Min wall,<br>ft', l: 'Minimum street wall, ft', st: 5 },
-    { k: ['capN', 'capW'], h: 'Cap, ft', l: 'Cap, ft', st: 5 },
-    { ro: 'slope', h: 'Slope, ft up per ft back', l: 'Slope, ft up per ft back' },
-    { k: 'stepMinR', h: 'Smallest<br>setback, ft', l: 'Smallest setback, ft', st: 1 },
-    { k: 'rearR', h: 'Rear yard,<br>ft', l: 'Rear yard depth, ft', st: 5 },
-    {
-      k: 'rearFromR',
-      h: 'Fills the<br>whole lot, floors',
-      l: 'Floors that fill the whole lot',
-      st: 1,
-      min: 1,
-      max: fullLotMax,
-    },
-    pc
-      ? { k: 'comPct', h: 'Commercial<br>share, %', l: 'Commercial share, %', st: 1 }
-      : { k: 'comFl', h: 'Commercial<br>floors', l: 'Commercial floors', st: 1 },
-  ];
-}
-
-// One value for the whole board, under the table.
-export const dlgGlob = () => [
-  {
-    k: 'swAlign',
-    l: 'Street wall height',
-    opts: [
-      ['row', 'Same in each row'],
-      ['building', 'Each building its own'],
-    ],
-  },
-  { k: 'pts', l: 'Points available, 10 ft each', st: 1 },
-  {
-    k: 'ptsSetback',
-    l: 'Setback with points',
-    opts: [
-      ['single', 'Single'],
-      ['layered', 'Layered'],
-      ['ignore', 'Ignore'],
-    ],
-  },
-  {
-    k: 'slopeFrom',
-    l: 'Slope starts at',
-    opts: [
-      ['built', 'The built street wall'],
-      ['allowed', 'The allowed street wall'],
-    ],
-  },
-  {
-    k: 'cornerRear',
-    l: 'Corner buildings',
-    opts: [
-      ['std', 'Rear yard like any lot'],
-      ['none', 'No rear yard'],
-    ],
-  },
-];
+// Ring rules inputs, laid out like the attribute table: one row per ring, one column per rule.
+export const dlgCols = () => ringCols(app.S).map((d) => (d.k === 'rearFromR' ? { ...d, max: fullLotMax } : d));
 
 /** Most floors that can fill the whole lot: the ring's commercial floors, at least 1. No limit when commercial is a share. */
 export const fullLotMax = (r) => (app.S.comMode === 'pct' ? null : Math.max(1, app.D.comFl[r] | 0));
-
-const RING = (r) =>
-  `<span class="sw" style="background:var(--z${r + 1})"></span>Ring ${r + 1}<span class="wk">${['5', '10', '20'][r]} min</span>`;
 
 /** The slope in the draft, ft up per ft back: twice the multiple. */
 const slopeTxt = (r, wide) => String(+slopeOf(app.D, r, wide).toFixed(2));
@@ -127,14 +61,6 @@ function syncSlopes() {
     o.value = slopeTxt(+o.dataset.r, o.dataset.sl === 'w');
   });
 }
-
-/** Two heading rows: rule names, then Narrow and Wide under each pair. first is the first column's heading. */
-const twoRowHead = (first, cols) =>
-  `<tr><th rowspan="2">${first}</th>${cols.map((c) => (c.pair ? `<th colspan="2" class="grp">${c.h}</th>` : `<th rowspan="2">${c.h}</th>`)).join('')}</tr>` +
-  `<tr class="nw">${cols
-    .filter((c) => c.pair)
-    .map(() => '<th class="n">Narrow</th><th>Wide</th>')
-    .join('')}</tr>`;
 
 export function dlgRows() {
   const ctl = (k, d, r) => {
@@ -157,7 +83,7 @@ export function dlgRows() {
   $('rtb2').innerHTML = [0, 1, 2]
     .map(
       (r) =>
-        `<tr><td>${RING(r)}</td>${cols
+        `<tr><td>${ringName(r)}</td>${cols
           .map((d) =>
             d.ro
               ? `<td class="n ro">${out(d, r, false)}</td><td class="ro">${out(d, r, true)}</td>`
@@ -168,9 +94,9 @@ export function dlgRows() {
           .join('')}</tr>`,
     )
     .join('');
-  $('rglob').innerHTML = dlgGlob()
-    .map((d) => `<label for="rg-${d.k}"><span>${d.l}</span>${ctl(d.k, d)}</label>`)
-    .join('');
+  $('rglob').innerHTML = GLOBALS.map((d) => `<label for="rg-${d.k}"><span>${d.l}</span>${ctl(d.k, d)}</label>`).join(
+    '',
+  );
 }
 
 export function ringDraw() {
@@ -193,25 +119,21 @@ export function ringDraw() {
       ? Math.min(220 / ((Wmax + Fm + Ld) * 0.866), 380 / (topW + (Ld + Wmax + Fm) * 0.5))
       : // side: a lot on each side of the widest street, about 340 px across, labels inside
         Math.min(318 / (2 * Ld + Wmax), 370 / topW),
+    dl = (r, i) =>
+      `<button class="dsvg" data-sec="${r}${i}" title="Download this drawing" aria-label="Download Ring ${r + 1}, ${i ? 'wide' : 'narrow'} street as SVG">SVG</button>`,
     sv = (q, t, r) => (iso ? isoSvg(q, k, t, F(r), Wmax, Fm) : pairSvg(q, k, t, Wmax));
   $('ringSvg').innerHTML = P.map(
     (q, r) =>
-      `<figure><figcaption><span class="sw" style="background:var(--z${r + 1})"></span>Ring ${r + 1} <span style="font-weight:500;color:var(--mute)">${['5', '10', '20'][r]} min walk</span></figcaption><div class="sub">Narrow street</div>${sv(q.n, topN, r)}<div class="sub">Wide street</div>${sv(q.w, topW, r)}</figure>`,
+      `<figure><figcaption><span class="sw" style="background:var(--z${r + 1})"></span>Ring ${r + 1} <span style="font-weight:500;color:var(--mute)">${['5', '10', '20'][r]} min walk</span></figcaption><div class="sub">Narrow street${dl(r, 0)}</div>${sv(q.n, topN, r)}<div class="sub">Wide street${dl(r, 1)}</div>${sv(q.w, topW, r)}</figure>`,
   ).join('');
-  const f1 = (x) => Math.round(x),
-    cols = [
-      ['Street wall built,<br>max / min', (p) => `${f1(p.swMax)} / ${f1(p.mw)}`],
-      ['Setback at<br>max wall', (p) => `${f1(p.A.d)}`],
-      ['Tallest with<br>points', (p) => `${f1(p.lim)}`],
-    ];
   $('rattrN').textContent = attrNote(cfg, true);
   $('rth3').innerHTML = twoRowHead('Zone', [
     { h: 'Lots<br>needed', pair: false },
-    ...cols.map(([h]) => ({ h, pair: true })),
+    ...RESULTS.map(({ h }) => ({ h, pair: true })),
   ]);
   $('rtd2').innerHTML = P.map(
     (q, r) =>
-      `<tr class="der"><td>${RING(r)}</td><td>${lotsFor(cfg, r, cfg.minLotSF[r])}</td>${cols.map(([, f]) => `<td class="n">${f(q.n)}</td><td>${f(q.w)}</td>`).join('')}</tr>`,
+      `<tr class="der"><td>${ringName(r)}</td><td>${lotsNeeded(cfg, r)}</td>${RESULTS.map(({ f }) => `<td class="n">${f(q.n)}</td><td>${f(q.w)}</td>`).join('')}</tr>`,
   ).join('');
   const c = RK.some((k) => JSON.stringify(app.D[k]) !== JSON.stringify(app.S[k]));
   $('rdOK').disabled = !c;
@@ -268,6 +190,14 @@ export function init() {
     app.S.ringView = b.dataset.rv;
     save();
     ringDraw();
+  };
+  // the drawings as files: side or iso, whichever is showing
+  $('rdSvg').onclick = () => download(svgBlob(sheetFile()), `hub-massing-rings-${app.S.ringView}.svg`);
+  $('ringSvg').onclick = (e) => {
+    const b = e.target.closest('[data-sec]');
+    if (!b) return;
+    const f = viewFile(+b.dataset.sec[0], +b.dataset.sec[1]);
+    download(svgBlob(f.svg), `hub-massing-${f.name}-${app.S.ringView}.svg`);
   };
   {
     const rdIn = (e) => {

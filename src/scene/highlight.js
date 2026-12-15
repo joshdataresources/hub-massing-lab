@@ -1,6 +1,6 @@
 import THREE from '../three-global.js';
 import { app } from '../app.js';
-import { centerXY, interXY } from '../layout/hub.js';
+import { centerXY, interXY, stationY } from '../layout/hub.js';
 import { sumH } from '../rules/floors.js';
 import { boxEdges, clearGroup, dashSeg, fat, lineSeg } from './geometry.js';
 import { pv } from './loop.js';
@@ -39,7 +39,7 @@ export function computeAnchor() {
     const q = app.S.stations[app.sel.idx];
     if (!q) return null;
     const p = interXY(q);
-    return new THREE.Vector3(p[0], 0, p[1]);
+    return new THREE.Vector3(p[0], stationY(q), p[1]);
   }
   if (app.sel.kind === 'center') {
     const p = centerXY();
@@ -69,34 +69,6 @@ export function computeAnchor() {
 }
 
 const num = (x) => String(+(+x).toFixed(2));
-
-/** The top of the tower's box: the tower's floors on the tallest building the rules allow on this lot. */
-export const towerTop = (b) => Math.max(b.lim, b.H) + b.tH;
-
-/** The 12 edges of a box on a frontage, as line segments. P(u, v, y) is a point on the frontage. */
-function boxLines(P, a0, a1, v0, v1, y0, y1) {
-  const L = [],
-    at = (u, v, y) => {
-      const p = P(u, v, y);
-      L.push(p.x, p.y, p.z);
-    },
-    ring = [
-      [a0, v0],
-      [a1, v0],
-      [a1, v1],
-      [a0, v1],
-    ];
-  ring.forEach(([u, v], j) => {
-    const [u2, v2] = ring[(j + 1) % 4];
-    for (const y of [y0, y1]) {
-      at(u, v, y);
-      at(u2, v2, y);
-    }
-    at(u, v, y0);
-    at(u, v, y1);
-  });
-  return L;
-}
 
 /**
  * Dimension lines for a new building, like a zoning diagram: the street wall against its limit,
@@ -144,27 +116,14 @@ function measureNew(b, P, push, lab) {
     const dl = dashSeg(D, C.meas, [4, 3]);
     dl.userData.meas = true;
     app.selG.add(dl);
-    const pts = b.ptsUsed ? S.pts * 10 : 0,
+    const pts = b.ptsN * 10,
       corner = b.lim - b.cap - pts,
       add = [
-        ...(pts ? [`+${fmt(pts)} ft with ${S.pts} points`] : []),
+        ...(pts ? [`+${fmt(pts)} ft with ${b.ptsN} ${b.ptsN > 1 ? 'points' : 'point'}`] : []),
         ...(corner > 0.5 ? [`+${fmt(corner)} ft corner`] : []),
       ];
     if (add.length)
       lab.push({ p: P(uR, vr, (b.H + b.lim) / 2), c, cls: 'pts', t: `${add.join('<br>')}<br>= ${fmt(b.lim)} ft` });
-  }
-  if (b.tH > 0) {
-    lab.push({ p: P((b.u0 + b.u1) / 2, vr / 2, b.Hall + 14), t: `tower +${fmt(b.tH)} ft, ${fmt(b.Hall)} ft in all` });
-    // the tower's box: its floors on the tallest building allowed here
-    const tw = b.boxes.find((q) => q.kind === 'tower'),
-      top = towerTop(b);
-    if (tw)
-      lab.push({
-        p: P((tw.a0 + tw.a1) / 2, (tw.v0 + tw.v1) / 2, Math.max(top, b.Hall + 30) + 14),
-        c,
-        cls: 'pts',
-        t: `Tower: ${S.towerFl} floors over the building<br>= ${fmt(top)} ft at most`,
-      });
   }
   // Setback slope. The envelope draws it solid from the allowed street wall to the cap. Dashed red
   // carries the same line on above the cap, past the top, so floors above the cap show against it.
@@ -332,11 +291,6 @@ export function highlight() {
             2.5,
           ),
         );
-      // A tower adds its floors on top of the building, whatever the cap, points or slope. Its box is
-      // the tower's footprint, from the top of the building up to the tower on the tallest building the
-      // rules allow here.
-      const tw = b.tH > 0 && b.boxes.find((q) => q.kind === 'tower');
-      if (tw) app.selG.add(fat(boxLines(P, tw.a0, tw.a1, tw.v0, tw.v1, tw.y0, towerTop(b)), '#fb7185', 2.5));
     }
     if (app.S.measure) {
       // frontage along the street

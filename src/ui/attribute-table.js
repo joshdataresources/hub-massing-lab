@@ -1,34 +1,76 @@
-// The ring-zone attribute table: one row per ring, shown in the Ring rules dialog (draft values)
-// and docked on the map (board values, with counts from the board).
+// The attribute table docked on the map: one row per ring with every building rule on the board, what the
+// rules add up to, and the rules that cover the whole board. Read only. Ring rules and the tabs change them.
 import { app } from '../app.js';
 import { prof } from '../rules/envelope.js';
-import { lotsFor } from '../rules/lots.js';
+import { slopeOf } from '../rules/massing.js';
+import { GLOBALS, RESULTS, lotsNeeded, ringCols, ringName, twoRowHead } from './ring-cols.js';
+import { SPEC } from './spec.js';
 import { fmt } from '../util.js';
 
 const ZONES = ['r1', 'r2', 'r3'];
 
-export const fullLotText = (n) => (n <= 1 ? 'Floor 1' : `Floors 1 to ${n}`);
+/** A rule's number as it was set: 6,000 with a comma, 1.75 with its decimals. */
+const num = (v) => (v >= 1000 ? fmt(v) : String(+(+v).toFixed(2)));
 
-/** Header row. counts adds the Blocks and New buildings columns. */
-export function attrHead(counts) {
-  return `<tr><th>Zone</th>${counts ? '<th>Blocks</th><th>New<br>buildings</th>' : ''}<th>Smallest lot,<br>sq ft</th><th>Lots<br>needed</th><th>Max wall,<br>narrow / wide</th><th>Min<br>wall</th><th>Cap,<br>narrow / wide</th><th>Slope,<br>narrow / wide</th><th>Smallest<br>setback</th><th>Rear<br>yard</th><th>Fills the<br>whole lot</th><th>Commercial<br>floors</th><th>Points</th></tr>`;
-}
+/** The rules for each ring: the Ring rules columns, plus the holdout share, which is set on the Massing tab. */
+const ruleCols = (cfg) => [...ringCols(cfg), { k: 'hold', h: 'Holdouts,<br>%' }];
+
+/** Header rows: what is on the board, the rules, then what they add up to. */
+export const attrHead = (cfg) =>
+  twoRowHead('Zone', [
+    { h: 'Blocks' },
+    { h: 'New<br>buildings' },
+    ...ruleCols(cfg).map((d) => ({
+      h: d.h,
+      pair: Array.isArray(d.k) || !!d.ro,
+      // its long heading would stack one word to a line
+      cls: d.k === 'rearFromR' ? 'roomy' : '',
+    })),
+    { h: 'Lots<br>needed' },
+    ...RESULTS.map(({ h }) => ({ h, pair: true })),
+  ]);
 
 /** Narrow and wide street sections for each ring, from a settings object. */
 export const profiles = (cfg) => [0, 1, 2].map((r) => ({ n: prof(cfg, r, false), w: prof(cfg, r, true) }));
 
 /**
- * One row per ring zone. cfg is the settings (the board, or the board with the Ring rules draft on top),
- * P its profiles. counts: { r1: { blocks, buildings }, ... } or null. on: the highlighted zone.
+ * One row per ring zone. cfg is the board settings, P its profiles, counts { r1: { blocks, buildings }, ... }
+ * and on the highlighted zone. data-c names the rule a cell shows.
  */
 export function zoneRows(cfg, P, counts, on) {
-  const n0 = (x) => Math.round(x),
-    pc = cfg.comMode === 'pct';
+  const td = (v, key, narrow) => `<td${key ? ` data-c="${key}"` : ''}${narrow ? ' class="n"' : ''}>${v}</td>`;
   return P.map((q, r) => {
     const z = ZONES[r],
-      c = counts && counts[z];
-    return `<tr data-zone="${z}"${on === z ? ' class="on" aria-selected="true"' : ''}><td><span class="sw" style="background:var(--z${r + 1})"></span>Ring ${r + 1}</td>${c ? `<td>${fmt(c.blocks)}</td><td>${fmt(c.buildings)}</td>` : ''}<td>${fmt(cfg.minLotSF[r])}</td><td>${lotsFor(cfg, r, cfg.minLotSF[r])}</td><td>${n0(q.n.swMax)} / ${n0(q.w.swMax)}</td><td>${n0(cfg.minWallR[r])}</td><td>${n0(q.n.cap)} / ${n0(q.w.cap)}</td><td>${q.n.sl}:1 / ${q.w.sl}:1</td><td>${n0(cfg.stepMinR[r])}</td><td>${n0(q.n.rear)}</td><td>${fullLotText(Math.max(1, Math.round(+cfg.rearFromR[r]) || 1))}</td><td>${pc ? cfg.comPct[r] + '%' : cfg.comFl[r]}</td><td>+${n0(cfg.pts * 10)}</td></tr>`;
+      rules = ruleCols(cfg).map((d) =>
+        d.ro
+          ? td(num(slopeOf(cfg, r, false)), 'slopeN', true) + td(num(slopeOf(cfg, r, true)), 'slopeW')
+          : Array.isArray(d.k)
+            ? td(num(cfg[d.k[0]][r]), d.k[0], true) + td(num(cfg[d.k[1]][r]), d.k[1])
+            : td(num(cfg[d.k][r]), d.k),
+      );
+    return `<tr data-zone="${z}"${on === z ? ' class="on" aria-selected="true"' : ''}><td>${ringName(r)}</td>${td(fmt(counts[z].blocks), 'blocks')}${td(fmt(counts[z].buildings), 'buildings')}${rules.join('')}${td(lotsNeeded(cfg, r), 'lotsNeeded')}${RESULTS.map(({ f }) => td(f(q.n), '', true) + td(f(q.w))).join('')}</tr>`;
   }).join('');
+}
+
+/** The rules with one value for the whole board: Ring rules first, then the Massing and Uses tabs. */
+export function wholeBoard(cfg) {
+  const seen = new Set(GLOBALS.map((d) => d.k)),
+    tab = { massing: true, uses: true },
+    rest = [];
+  let on = false;
+  for (const s of SPEC) {
+    if (s.h) on = !!tab[s.tab];
+    else if (on && s.k && !seen.has(s.k)) rest.push(s);
+  }
+  return [...GLOBALS, ...rest]
+    .map((d) => {
+      const v = cfg[d.k],
+        none = d.k === 'minAreaUp' && !v,
+        opt = d.opts && d.opts.find((o) => o[0] === v),
+        unit = d.u ? (d.u[0] === '%' ? d.u : ` ${d.u === 'floors' && +v === 1 ? 'floor' : d.u}`) : '';
+      return `<div data-c="${d.k}"><dt>${d.l}</dt><dd>${none ? 'No minimum' : opt ? opt[1] : `${num(v)}${unit}`}</dd></div>`;
+    })
+    .join('');
 }
 
 /** Blocks and new buildings per ring zone on the current board. */

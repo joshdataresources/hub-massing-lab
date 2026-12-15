@@ -84,7 +84,15 @@ test('Storefront types shows in Uses only with Storefront colors on', async ({ p
   await page.locator('#dispMod label', { hasText: 'Storefront colors' }).click();
   await settle(page);
   await expect(sec).toBeVisible();
-  await expect(sec.locator('#mixb tr')).toHaveCount(8);
+  await expect(sec.locator('#mixb tr td:first-child')).toHaveText([
+    'Grocery',
+    'Restaurant or café',
+    'Shop',
+    'Services',
+    'Health',
+    'Childcare',
+    'Community',
+  ]);
 });
 
 test('toolbar: Reset asks first, Cancel keeps the board, Reset restores defaults', async ({ page }) => {

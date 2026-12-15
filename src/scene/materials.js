@@ -2,6 +2,9 @@ import THREE from '../three-global.js';
 import { renderer, scene } from './renderer.js';
 import { SF } from '../state/catalog.js';
 
+/** How solid the points floors look, in the model and the legend: 0 clear, 1 solid. A look, not a measurement. */
+export const PTS_GLASS = 0.55;
+
 export let probe;
 
 export const C = {};
@@ -36,12 +39,12 @@ export function readColors() {
     '--zi',
     '--walk',
     '--elevS',
+    '--lane',
+    '--tie',
     '--f1',
     '--f2',
     '--f3',
-    '--f4',
     '--fm',
-    '--door',
     '--rule',
     '--dim',
     '--meas',

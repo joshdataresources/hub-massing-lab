@@ -221,6 +221,13 @@ select {
   height: 18px;
   accent-color: var(--brand);
 }
+/* switches in the Inspect panel: one to a line, with a note tucked under its switch */
+#mbody .chk {
+  display: flex;
+}
+.note.chkn {
+  margin: 0 0 8px 38px;
+}
 .chips {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

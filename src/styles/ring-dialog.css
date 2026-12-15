@@ -257,26 +257,6 @@
   color: var(--ink);
   margin: 16px 0 4px;
 }
-.rt.at {
-  min-width: 860px;
-}
-.rt.at th,
-.rt.at td {
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--hair);
-}
-.rt.at th:first-child,
-.rt.at td:first-child {
-  text-align: left;
-}
-.rt.at .sw {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  margin-right: 6px;
-  vertical-align: -1px;
-}
 .dfoot {
   display: flex;
   flex-wrap: wrap;

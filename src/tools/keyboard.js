@@ -3,6 +3,7 @@ import { app } from '../app.js';
 import { zoomBy } from '../scene/cameras.js';
 import { ocam } from '../scene/renderer.js';
 import { setClear, setReset } from './clear.js';
+import { exportOpen, setExport } from '../ui/export-menu.js';
 import { toolTo } from '../ui/flyout.js';
 import { closeRD } from '../ui/ring-dialog.js';
 import { $ } from '../util.js';
@@ -19,6 +20,11 @@ export function init() {
     }
     if (e.key === 'Escape' && !$('resetPop').hidden) {
       setReset(false);
+      return;
+    }
+    if (e.key === 'Escape' && exportOpen()) {
+      setExport(false);
+      $('expBtn').focus();
       return;
     }
     if (e.key === 'Escape' && !$('ringDlg').hidden) {

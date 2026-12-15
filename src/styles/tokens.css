@@ -55,14 +55,16 @@
   --z3: #3b82f6;
   --walk: light-dark(#aeb7c3, #474747);
   --elevS: light-dark(#7c8796, #5c5c5c);
+  /* the median and lane lines on an elevated highway, the rails of a train and the roofs of its stations */
+  --lane: light-dark(#e2e8f0, #a3a3a3);
+  /* the ties under the rails */
+  --tie: light-dark(#4b5563, #2e2e2e);
   --zx: light-dark(#0f172a, #ffffff);
   --zi: #06b6d4;
   --f1: #10b981;
   --f2: #34d399;
   --f3: light-dark(#94a3b8, #64748b);
-  --f4: light-dark(#cbd5e1, #94a3b8);
   --fm: #c4b5fd;
-  --door: #1e293b;
   --rule: #60a5fa;
   --dim: light-dark(#334155, #cbd5e1);
   /* measurements on a selection: lines and labels */

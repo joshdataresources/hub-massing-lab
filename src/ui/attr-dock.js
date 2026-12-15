@@ -5,7 +5,7 @@ import { app } from '../app.js';
 import { clearGroup } from '../scene/geometry.js';
 import { C } from '../scene/materials.js';
 import { scene } from '../scene/renderer.js';
-import { attrHead, attrNote, profiles, zoneCounts, zoneRows } from './attribute-table.js';
+import { attrHead, attrNote, profiles, wholeBoard, zoneCounts, zoneRows } from './attribute-table.js';
 import { $ } from '../util.js';
 
 let zoneG;
@@ -60,7 +60,9 @@ function drawZone() {
 export function refreshAttr() {
   if (!zoneG) return;
   if (attrOpen()) {
+    $('attrHead').innerHTML = attrHead(app.S);
     $('attrBody').innerHTML = zoneRows(app.S, profiles(app.S), zoneCounts(), app.attrZone);
+    $('attrGlob').innerHTML = wholeBoard(app.S);
     $('attrN').textContent = attrNote(app.S, false);
   }
   drawZone();
@@ -78,8 +80,14 @@ export function init() {
   app.attrZone = null;
   zoneG = new THREE.Group();
   scene.add(zoneG);
-  $('attrHead').innerHTML = attrHead(true);
   $('tableBtn').onclick = () => setAttr(!attrOpen());
+  // the ring names stay put while the rules slide under them
+  const side = $('attrDock').querySelector('.scroll');
+  side.onscroll = () => side.classList.toggle('slid', side.scrollLeft > 0);
+  // the legend takes a second line when it has more colors, and the table stands clear of it
+  new ResizeObserver(() =>
+    $('attrDock').style.setProperty('--legend', `${Math.round($('legend').offsetHeight)}px`),
+  ).observe($('legend'));
   $('attrX').onclick = () => setAttr(false);
   $('attrBody').onclick = (e) => {
     const tr = e.target.closest('tr[data-zone]');
