@@ -19,6 +19,7 @@ import {
 import { isDark } from './download.js';
 import { readLabels } from './labels.js';
 import { readLines } from './scene-lines.js';
+import { corners, facing, pane, SIDES } from '../layout/ferry.js';
 import { attrs, esc, hex, num, pathOf, svgFile } from './svg.js';
 import { lighting, shows, viewOf } from './view.js';
 
@@ -34,10 +35,10 @@ const FLOOR_PX = 2.5;
 // The ground and everything lying flat on it sits under this height, in ft.
 const GROUND = 2;
 
-/** The area of a shape on screen, in square pixels. */
-const areaOf = (pts) =>
-  Math.abs(pts.reduce((s, [x, y], i) => s + x * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * y, 0)) /
-  2;
+/** Twice the area of a shape on screen, in square pixels. Below zero for a side turned toward the eye. */
+const turnOf = (pts) =>
+  pts.reduce((s, [x, y], i) => s + x * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * y, 0);
+const areaOf = (pts) => Math.abs(turnOf(pts)) / 2;
 
 /** Every box in a set of geometry, as [x0, x1, y0, y1, z0, z1]. pushBox in scene/accum.js writes 5 faces of 4 points. */
 function boxesOf(A) {
@@ -187,6 +188,8 @@ export function isoSvg({ labels = true } = {}) {
   );
   const lines = readLines(view, { K, GROUND });
   for (const l of [...lines.flat, ...lines.top]) l.runs.forEach(grow);
+  const boat = ferry(shape);
+  boat.forEach((q) => q.faces.forEach((f) => grow(f.pts)));
   const ox = Math.max(0, Math.floor(bounds[0] - MARGIN)),
     oy = Math.max(0, Math.floor(bounds[1] - MARGIN)),
     w = Math.min(view.W, Math.ceil(bounds[2] + MARGIN)) - ox,
@@ -383,6 +386,24 @@ export function isoSvg({ labels = true } = {}) {
     return { a: null, s: runs.length > 1 ? `<g>${runs.map(wrap).join('')}</g>` : runs.map(wrap).join('') };
   };
   const tops = [...blocks].map(([bk, B]) => ({ ...groupOf([...B.values()].map(groupOf)), bk }));
+  // the ferry is one group, sorted on its own
+  if (boat.length) {
+    const drawFace = ({ pts, k, n: to, edge }) => {
+      const L = light(n.set(...to)),
+        d = path(pts);
+      return (
+        d &&
+        `<path d="${d}" fill="${hex(C[k].r * L[0], C[k].g * L[1], C[k].b * L[2])}"${edge ? edgeOf({ col: C[k] }) : ''}/>`
+      );
+    };
+    loose.push({
+      ...groupOf(boat),
+      draw: () =>
+        `<g id="ferry">${sort(boat)
+          .flatMap((q) => q.faces.map(drawFace))
+          .join('')}</g>`,
+    });
+  }
   const body = sort([...tops, ...loose, ...lines.up])
     .map((q) => {
       if (q.draw) return q.draw(path);
@@ -474,6 +495,27 @@ function drawShadows(list, shape, light, path) {
   if (!d) return '';
   const up = new THREE.Vector3(0, 1, 0);
   return `<path id="shadows" d="${d}" fill="#000000" fill-opacity="${num(1 - light(up, true)[1] / light(up)[1], 2)}"/>`;
+}
+
+/**
+ * The ferry and its landing, as items to sort: each solid with its sides turned toward the eye, and the
+ * windows on them right after.
+ */
+function ferry(shape) {
+  const out = [];
+  for (const { c, k, panes, edge } of app.ferry) {
+    const faces = [];
+    for (const side of SIDES) {
+      const n = facing(c, side),
+        pts = n ? shape(corners(c, side)) : [];
+      if (pts.length < 3 || turnOf(pts) >= 0) continue;
+      faces.push({ pts, k, n, edge });
+      for (const w of panes) if (w.side === side) faces.push({ pts: shape(pane(c, w)), k: w.k, n });
+    }
+    if (faces.length)
+      out.push({ faces, box: [0, 1, 2].flatMap((i) => [Math.min, Math.max].map((f) => f(...c.map((p) => p[i])))) });
+  }
+  return out;
 }
 
 let ico;

@@ -21,7 +21,7 @@ export function init() {
       return app.sel;
     },
     get busy() {
-      return app.pend || !!app.pendPlace || !!app.dragB;
+      return app.pend || !!app.pendPlace || !!app.dragB || !!app.lineDrag;
     },
     cam() {
       return {

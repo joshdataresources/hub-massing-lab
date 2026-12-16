@@ -3,9 +3,10 @@ import { app } from '../app.js';
 import { genBlock } from '../layout/generate.js';
 import { layout, waterSides, WATER_REACH } from '../layout/grid.js';
 import { blockHasEmpty, emptyBlock } from '../layout/groups.js';
-import { hwyDeck, railAt, railDeck, runs } from '../layout/decks.js';
-import { PLATFORM, interXY } from '../layout/hub.js';
-import { gbox } from './accum.js';
+import { PLATFORM, hwyDeck, railDeck, runs } from '../layout/decks.js';
+import { linesOf, stationDeck } from '../layout/lines.js';
+import { ferryAt } from '../layout/ferry.js';
+import { gbox, pushSolid } from './accum.js';
 import { roomFactor, size } from './cameras.js';
 import { clearGroup, geom, lineSeg } from './geometry.js';
 import { highlight } from './highlight.js';
@@ -43,6 +44,7 @@ export function build() {
   app.accs = new Map();
   app.gaccs = new Map();
   app.oaccs = new Map();
+  app.ferry = [];
   app.edges = [];
   app.gedges = [];
   app.trees = [];
@@ -73,25 +75,12 @@ export function build() {
     for (let q = 1; q < 6; q++) {
       const zc = -Z / 2 + (q * Z) / 6;
       gbox(-W / 2 - 300, -W / 2, zc - 22, zc + 22, -14, -0.5, 'street');
+      // the last pier has a ferry landing at its end
+      if (q === 5) app.ferry = ferryAt(-W / 2 - 300, zc);
     }
   }
   for (let k = 0; k < app.G.nbz; k++) for (let i = 0; i < app.G.nbx; i++) genBlock(i, k);
-  // elevated lines on the board: the deck's middle c and width w, across the street it runs along
-  const lines = Object.keys(app.S.elev || {}).flatMap((key) => {
-    const kind = app.S.elev[key],
-      isA = key[0] === 'a',
-      idx = +key.slice(1);
-    if (isA ? idx > app.G.nbx : idx > app.G.nbz) return [];
-    const sw0 = isA ? app.G.aw[idx] : app.G.sw[idx];
-    return [
-      {
-        kind,
-        isA,
-        c: (isA ? app.G.ax[idx] : app.G.az[idx]) + sw0 / 2,
-        w: sw0 * (kind === 'hwy' ? 0.7 : 0.45),
-      },
-    ];
-  });
+  const lines = linesOf(app.S, app.G);
   /** Boxes on an elevated line: a runs along it, c across it. */
   const along =
     (isA) =>
@@ -109,26 +98,27 @@ export function build() {
       }
     }
   };
-  for (const { kind, isA, c, w } of lines) {
-    const h = kind === 'hwy' ? app.S.elevHwyH : app.S.elevRailH,
-      len = isA ? Z : W,
-      bx = along(isA),
+  for (const { kind, isA, c, w, h, a0, a1 } of lines) {
+    const bx = along(isA),
       // where another line of the same kind crosses
-      gaps = lines.filter((q) => q.kind === kind && q.isA !== isA).map((q) => [q.c - q.w / 2, q.c + q.w / 2]);
-    bx(-len / 2, len / 2, c - w / 2, c + w / 2, h, h + (kind === 'hwy' ? 7 : 5));
-    for (let a = -len / 2 + 30; a < len / 2 - 10; a += 90) {
+      gaps = lines
+        .filter((o) => o.kind === kind && o.isA !== isA && o.a0 < c + w / 2 && o.a1 > c - w / 2)
+        .map((o) => [o.c - o.w / 2, o.c + o.w / 2])
+        .filter(([lo, hi]) => hi > a0 && lo < a1);
+    bx(a0, a1, c - w / 2, c + w / 2, h, h + (kind === 'hwy' ? 7 : 5));
+    for (let a = a0 + 30; a < a1 - 10; a += 90) {
       bx(a - 3, a + 3, c - w / 2 + 3, c - w / 2 + 9, 0, h);
       bx(a - 3, a + 3, c + w / 2 - 9, c + w / 2 - 3, 0, h);
     }
     if (kind !== 'hwy') {
-      tracks(bx, -len / 2, len / 2, c, w, h + 5, gaps);
+      tracks(bx, a0, a1, c, w, h + 5, gaps);
       continue;
     }
     // A raised median and a dashed line between each direction's two lanes, open where highways cross.
     const { median, lines: lanes } = hwyDeck(w),
       top = h + 7,
       lw = Math.max(1, w * 0.012);
-    for (const [a, b] of runs(-len / 2, len / 2, gaps)) {
+    for (const [a, b] of runs(a0, a1, gaps)) {
       bx(a, b, c - median / 2, c + median / 2, top, top + 3, 'lane');
       for (const q of lanes)
         for (let x = a + 15; x + 30 <= b; x += 70) bx(x, x + 30, c + q - lw, c + q + lw, top, top + 0.5, 'lane');
@@ -138,14 +128,8 @@ export function build() {
     if (q[2] === 'e' && q[0] <= app.G.nbx && q[1] <= app.G.nbz) {
       // A platform on each side of the rail line at its corner, under a roof. With no line there yet, it
       // brings its own piece of deck and track, along the avenue.
-      const on = railAt(app.S.elev, q),
-        isA = !on || on[0] === 'a',
+      const { on, isA, c, m, w, h } = stationDeck(app.S, app.G, q),
         bx = along(isA),
-        [x, z] = interXY(q),
-        [m, c] = isA ? [z, x] : [x, z],
-        street = isA ? app.G.aw[q[0]] : app.G.sw[q[1]],
-        w = (on ? street : Math.min(street, app.S.avenue)) * 0.45,
-        h = app.S.elevRailH,
         p = 0.3 * w,
         { len, up, roof } = PLATFORM;
       if (!on) {
@@ -215,6 +199,13 @@ export function build() {
         color: C[k],
       }),
     );
+    app.world.add(m);
+  }
+  const boat = new Map();
+  for (const q of app.ferry) pushSolid(boat, q, app.edges);
+  for (const [k, A] of boat) {
+    const m = new THREE.Mesh(geom(A, false), new THREE.MeshLambertMaterial({ color: C[k] }));
+    m.receiveShadow = true;
     app.world.add(m);
   }
   app.world.add(lineSeg(app.edges, C.edge, 0.55));

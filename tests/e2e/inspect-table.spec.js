@@ -721,6 +721,27 @@ test('the board sits on a base, and water can be on any side', async ({ page }) 
   expect([b3[0], b3[1], b3[4], b3[5]]).toEqual([R(-W / 2), R(W / 2), R(-Z / 2), R(Z / 2)]);
 });
 
+test('a ferry waits at the end of the last pier, and goes when the west side has no water', async ({ page }) => {
+  await open(page);
+  const q = await hub(page, () => {
+    const { ferry, G } = __hub.app,
+      at = (k) => ferry.flatMap((s) => s.c.map((p) => p[k]));
+    return {
+      pier: -G.W / 2 - 300,
+      edge: -G.W / 2 - 520,
+      mid: -G.Z / 2 + (5 * G.Z) / 6,
+      x: [Math.min(...at(0)), Math.max(...at(0))],
+      z: [Math.min(...at(2)), Math.max(...at(2))],
+    };
+  });
+  expect(q.x[1]).toBeCloseTo(q.pier, 3);
+  expect(q.x[0]).toBeGreaterThan(q.edge);
+  expect((q.z[0] + q.z[1]) / 2).toBeCloseTo(q.mid, 3);
+  await page.locator('#c-waterW').uncheck({ force: true });
+  await settle(page);
+  expect(await hub(page, () => __hub.app.ferry.length)).toBe(0);
+});
+
 test('older saves keep their water: the west switch off, or None, West side or All sides', async ({ page }) => {
   await open(page);
   const load = async (patch) => {

@@ -1,9 +1,7 @@
 import { app } from '../app.js';
+import { PLATFORM } from './decks.js';
 
 export const interXY = (q) => [app.G.ax[q[0]] + app.G.aw[q[0]] / 2, app.G.az[q[1]] + app.G.sw[q[1]] / 2];
-
-/** An elevated station, in ft: its length, and how far its platforms and roof stand over the deck height. A look. */
-export const PLATFORM = { len: 240, up: 9, roof: 20 };
 
 /** How high a station's pin points: the ground, or the roof of an elevated one. */
 export const stationY = (q) => (q[2] === 'e' ? app.S.elevRailH + PLATFORM.roof + 2 : 0);

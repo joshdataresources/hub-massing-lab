@@ -146,3 +146,20 @@ Rename it "Storefront types". It is the table of placeholder weights that picks 
 - **Nobody loses a board.** A first visit gets it. Someone who only looked before has the plain board saved without choosing it, so they move to it. A board with anything changed on it stays.
 - **Reset goes back to it** too, since it is the board the app starts with.
 - **`?board=plain`** on the address opens the plain 4 deep board. The tests use it, so a new starting board does not touch them.
+
+## Fifteenth pass, 2026-12-16 (built)
+
+- **An NYC Ferry waits at the last pier on the west water.** On the Sunset Park board that pier is at the end of the elevated train line. The boat is simple shapes with windows, white with blue bands, next to a floating dock with a gangway, six piles and a shelter. It comes and goes with Water on the west side, like the piers.
+- **The sizes are published ones.** The boat is 85.3 by 26.3 ft. The barge is 35 by 90 ft, the gangway 76 by 8 ft and the piles 3 ft wide, from the 2026 design for the Hunters Point South landing. Heights, decks and windows follow a picture, a look, not measurements. At true size it is small on the whole board, so zoom in to see it.
+- **It is in the SVG and PNG exports,** as its own group in the SVG.
+
+## Sixteenth pass, 2026-12-16 (built)
+
+- **A tap on a train or highway finds the one you see.** Before, a tap looked for the street on the ground behind the deck. With the deck 60 ft up, taps near an avenue missed the line, added a new one on the avenue, or turned a highway into rail. Now the tap goes to the deck itself, with some slack when it is thin on screen.
+- **Lines can be selected.** With Inspect, tap a train or a highway to open its panel: where it runs, how long it is, and Remove this line. The Delete key removes it too. A tap on an elevated station with no line opens that station.
+- **Lines drag.** A selected line drags to another street from anywhere on its deck, or from the blue dot in its middle. It skips streets that already have a line. Every station on a rail line moves with it, on the ground or elevated. A station stays when its new corner already has one.
+- **Lines have a length.** Drag the white dot at either end. It snaps to quarters of a block and stays at least one block long. An end at a corner runs 130 ft past it, so a station there sits on the line whole. Run edge to edge puts it back. An end left at the edge of the board stays there when the board grows.
+- **With Elevated rail or Elevated highway picked in Features,** a tap on a street adds a line, a tap on a line of that kind removes it, and any line of that kind drags. The other kind opens instead of changing.
+- **Removing a train line brings its elevated stations down,** unless another line holds them up, so no loose pieces of track are left behind.
+- A short highway still widens its whole street, because streets are one width from edge to edge.
+- Where lines start and stop is saved as `elevEnds`, next to `elev`. Older saves open as before, with lines from edge to edge.

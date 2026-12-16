@@ -1,4 +1,5 @@
 import { app } from '../app.js';
+import { SIDES, corners, facing, pane } from '../layout/ferry.js';
 
 export const Acc = () => ({
   p: [],
@@ -121,6 +122,34 @@ export function pushBox(A, x0, x1, y0, y1, z0, z1, fh, bid, E) {
     );
 }
 
+/**
+ * A solid with slanted sides, from layout/ferry.js, into by: a Map of geometry by color. Windows stand just
+ * off the side they are on. E takes its outline.
+ */
+export function pushSolid(by, { c, k, panes, edge }, E) {
+  const quad = (key, pts, n, off) => {
+    if (!by.has(key)) by.set(key, Acc());
+    const A = by.get(key),
+      b = A.p.length / 3;
+    for (const p of pts) {
+      A.p.push(p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off);
+      A.n.push(...n);
+    }
+    A.ix.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  };
+  for (const side of SIDES) {
+    const n = facing(c, side);
+    if (!n) continue;
+    quad(k, corners(c, side), n, 0);
+    for (const w of panes) if (w.side === side) quad(w.k, pane(c, w), n, 0.15);
+  }
+  if (edge)
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      E.push(...c[i + 4], ...c[j + 4], ...c[i], ...c[i + 4]);
+    }
+}
+
 export function colKey(kind, r, type) {
   if (kind === 'pts') return 'pts';
   if (kind === 'row') return 'row';
@@ -169,6 +198,7 @@ export function init() {
   app.accs = undefined;
   app.gaccs = undefined;
   app.oaccs = undefined;
+  app.ferry = [];
   app.edges = undefined;
   app.gedges = undefined;
   app.trees = undefined;

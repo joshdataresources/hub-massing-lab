@@ -5,6 +5,7 @@ import { tickBackground } from './background.js';
 import { fitLabels } from './cameras.js';
 import { computeAnchor, selRect } from './highlight.js';
 import { ocam, renderer, scene } from './renderer.js';
+import { renderHandles } from '../tools/lines.js';
 import { pinsEl, renderPins } from '../tools/station.js';
 import { $, clamp } from '../util.js';
 
@@ -30,6 +31,7 @@ export function init() {
           el.style.left = ((pv.x + 1) / 2) * app.VW + 'px';
           el.style.top = ((1 - pv.y) / 2) * app.VH + 'px';
         });
+      renderHandles();
       const mini = $('mini');
       if (!mini.hidden) {
         const an =

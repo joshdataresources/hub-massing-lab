@@ -189,6 +189,39 @@ test('Export menu: lanes and rails stay on their decks where elevated lines cros
   expect(r.covered).toBe(0);
 });
 
+test('Export menu: the ferry is in the SVG, and looks as it does on screen from both ends', async ({ page }) => {
+  await open(page);
+  await page.click('#expBtn');
+  await page.click('label[for="expLab"]');
+  await page.click('label[for="expBack"]');
+  for (const [dx, dz] of [
+    [-1, 1],
+    [-1, -1],
+    [1, 1],
+  ]) {
+    await page.evaluate(
+      ([dx, dz]) => {
+        const { app } = window.__hub,
+          t = [-app.G.W / 2 - 360, 8, -app.G.Z / 2 + (5 * app.G.Z) / 6];
+        app.ctl.target.set(...t);
+        app.cam.position.set(t[0] + dx * 4000, t[1] + 3200, t[2] + dz * 4000);
+        app.cam.zoom = 14;
+        app.cam.updateProjectionMatrix();
+        app.ctl.update();
+      },
+      [dx, dz],
+    );
+    await settle(page);
+    const svg = await exportView(page, 'svg'),
+      png = await exportView(page, 'png'),
+      q = await inspect(page, svg.bytes);
+    expect(q.valid).toBe(true);
+    expect(q.bad).toEqual([]);
+    expect(q.ids).toContain('ferry');
+    expect(await apart(page, svg.bytes, png.bytes)).toBeLessThan(0.034);
+  }
+});
+
 test('Export menu: a PNG at 3 times the window, with or without the background', async ({ page }) => {
   await open(page);
   await page.click('#expBtn');

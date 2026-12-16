@@ -3,6 +3,7 @@ import { app } from '../app.js';
 import { zoomBy } from '../scene/cameras.js';
 import { ocam } from '../scene/renderer.js';
 import { setClear, setReset } from './clear.js';
+import { removeLine } from './lines.js';
 import { exportOpen, setExport } from '../ui/export-menu.js';
 import { toolTo } from '../ui/flyout.js';
 import { closeRD } from '../ui/ring-dialog.js';
@@ -40,6 +41,11 @@ export function init() {
       (e.key === 'Escape' && ['custom', 'street', 'stn', 'zone'].includes(app.S.tool))
     ) {
       $('addDone').click();
+      return;
+    }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && app.sel && app.sel.kind === 'line') {
+      e.preventDefault();
+      removeLine(app.sel.key);
       return;
     }
     const k = e.key.toLowerCase(),

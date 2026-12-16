@@ -142,8 +142,8 @@ export function syncUI(skip) {
             ? `Tap any lot to place one mixed-use building. Its smallest lot is ${fmt(app.S.minLotSF[0])} sq ft in Ring 1 (${RLOTS.r1} lots), ${fmt(app.S.minLotSF[1])} in Ring 2 (${RLOTS.r2}) and ${fmt(app.S.minLotSF[2])} in Ring 3 (${RLOTS.r3}). Change these in Ring rules. Pick Walk time to let the hub center set the ring, or pick a ring for the block. Tapping a full block clears it first.`
             : app.S.tool === 'street' && app.streetMode
               ? app.streetMode === 'rail'
-                ? 'Tap an avenue or street to run an elevated rail line along it. Tap it again to remove it. The structure is schematic.'
-                : `Tap an avenue or street to run an elevated highway along it. It widens that street to at least ${app.S.hwyW} ft. Tap it again to remove it.`
+                ? 'Tap an avenue or street to run an elevated rail line along it. Drag the line to move it, or drag its ends to change its length. Tap it again to remove it. The structure is schematic.'
+                : `Tap an avenue or street to run an elevated highway along it. It widens that street to at least ${app.S.hwyW} ft. Drag it to move it, or drag its ends to change its length. Tap it again to remove it.`
               : {
                   inspect:
                     'Pick what a tap selects. The selection is isolated, zoomed in and measured. Tap a street to show everything again.',
@@ -163,10 +163,13 @@ export function syncUI(skip) {
     )
     .join('');
   $('hint').textContent = {
-    inspect: 'Tap a building, row or block. Drag the Station and Hub center pins to move them.',
+    inspect:
+      'Tap a building, row or block, or a train line or highway. Drag the Station and Hub center pins to move them.',
     view: 'Drag to move the view. Pick Inspect or another tool to work on the board.',
     zone: 'Pick a zone, then tap a block to convert it. Drag to move the view.',
-    street: 'Tap a street to switch it between narrow and wide.',
+    street: app.streetMode
+      ? 'Tap a street to add a line. Drag a line to move it. Tap it again to remove it.'
+      : 'Tap a street to switch it between narrow and wide.',
     station: 'Drag the Station pin, or press and drag anywhere on the board. Right-drag or two fingers to orbit.',
     eye: 'Tap a street to stand in it at eye level. Drag to look around. Pick another tool to go back.',
   }[app.S.tool];

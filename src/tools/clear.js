@@ -98,6 +98,7 @@ export function init2() {
     app.S.zones = app.S.zones.map(() => 'blank');
     app.S.areas = [];
     app.S.elev = {};
+    app.S.elevEnds = {};
     app.S.groups = {};
     app.S.bo = {};
     app.S.sf = {};

@@ -37,14 +37,23 @@ export function resizeLayout(S, nbx, nbz, add) {
   S.av = lines(S.av, nbx, w, 'w', nx);
   S.st = lines(S.st, nbz, n, 'n', nz);
 
-  // Elevated lines are keyed by street: a3 is avenue 3, s5 is street 5.
-  const elev = {};
+  // Elevated lines are keyed by street: a3 is avenue 3, s5 is street 5. Where one stops moves with its blocks.
+  // An end that falls off the board opens up to the new edge, and a line with nothing left on the board goes.
+  const elev = {},
+    ends = {};
   for (const key in S.elev || {}) {
     const av = key[0] === 'a',
-      j = +key.slice(1) + (av ? w : n);
-    if (j >= 0 && j <= (av ? nx : nz)) elev[key[0] + j] = S.elev[key];
+      j = +key.slice(1) + (av ? w : n),
+      [d, len] = av ? [n, nz] : [w, nx];
+    if (j < 0 || j > (av ? nx : nz)) continue;
+    const [lo, hi] = ((S.elevEnds || {})[key] || [null, null]).map((f) => (f == null ? null : f + d));
+    if ((lo != null && lo >= len) || (hi != null && hi <= 0)) continue;
+    const e2 = [lo > 0 ? lo : null, hi != null && hi < len ? hi : null];
+    elev[key[0] + j] = S.elev[key];
+    if (e2[0] != null || e2[1] != null) ends[key[0] + j] = e2;
   }
   S.elev = elev;
+  S.elevEnds = ends;
 
   // Stations stand on street corners, so a corner on the board's edge counts.
   S.stations = (S.stations || [])

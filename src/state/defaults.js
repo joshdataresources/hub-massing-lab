@@ -52,7 +52,9 @@ export const DEF = {
   rulesV: 2,
   cornerUp: 20,
   addType: 'mixed',
+  // Elevated lines by street, and where the shorter ones start and stop (layout/lines.js)
   elev: {},
+  elevEnds: {},
   hwyW: 140,
   elevRailH: 25,
   elevHwyH: 35,

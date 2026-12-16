@@ -13,6 +13,7 @@ const board = () => ({
   av: ['w', 'n', 'w', 'n'],
   st: ['n', 'w', 'n', 'w'],
   elev: { a1: 'rail', s2: 'hwy', s3: 'rail' },
+  elevEnds: { s2: [1, 2] },
   stations: [
     [1, 1],
     [2, 3, 'elev'],

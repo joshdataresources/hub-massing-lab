@@ -3,12 +3,14 @@ import { app } from '../app.js';
 import { blockHasEmpty } from '../layout/groups.js';
 import { ringOf } from '../layout/hub.js';
 import { areaAt, blockAt, nearStreet, vLot } from '../layout/lookup.js';
+import { deckBox } from '../layout/lines.js';
 import { areaSnap } from '../rules/areas.js';
 import { RLOTS } from '../state/derived.js';
 import { clearGroup, lineSeg } from './geometry.js';
 import { C } from './materials.js';
 import { renderer, scene } from './renderer.js';
 import { AREA, SHN } from '../state/catalog.js';
+import { lineAt, lineTool, slack } from '../tools/lines.js';
 import { cast } from '../tools/pointer.js';
 import { $ } from '../util.js';
 
@@ -85,15 +87,29 @@ export function boxQuads(w) {
 
 export function hoverNow(e) {
   const cv = renderer.domElement;
-  if (!e || app.painting || app.pinDrag || (e.buttons && e.pointerType !== 'touch')) {
+  if (!e || app.painting || app.pinDrag || app.lineDrag || (e.buttons && e.pointerType !== 'touch')) {
     return;
   }
-  const { bld, g } = cast(e);
+  const rc = cast(e),
+    { bld, g } = rc,
+    ln = (app.S.tool === 'inspect' || lineTool()) && lineAt(e, slack(e), rc);
   let key = '',
     draw = null,
     cur = '',
     chip = '';
-  if (app.S.tool === 'custom' && app.oneMode && app.S.addType === 'vac') {
+  if (ln) {
+    const mine = !!ln.key && !!app.sel && app.sel.key === ln.key;
+    key = 'L' + (ln.key || ln.idx) + mine;
+    cur = mine || (ln.key && ln.kind === app.streetMode) ? 'grab' : 'pointer';
+    chip = !ln.key
+      ? 'Elevated station. Tap to open it'
+      : app.S.tool === 'street' && ln.kind === app.streetMode
+        ? 'Tap to remove. Drag to move it'
+        : mine
+          ? 'Drag to move it to another street'
+          : `${ln.kind === 'hwy' ? 'Elevated highway' : 'Elevated rail'}. Tap to select`;
+    draw = () => addLoop(boxQuads(deckBox(ln)), HC.hi, 1, true);
+  } else if (app.S.tool === 'custom' && app.oneMode && app.S.addType === 'vac') {
     if (bld && bld.fk && bld.wb) {
       key = 'v' + bld.id;
       cur = 'pointer';

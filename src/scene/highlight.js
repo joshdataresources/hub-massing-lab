@@ -1,6 +1,7 @@
 import THREE from '../three-global.js';
 import { app } from '../app.js';
 import { centerXY, interXY, stationY } from '../layout/hub.js';
+import { deckBox, linesOf } from '../layout/lines.js';
 import { sumH } from '../rules/floors.js';
 import { boxEdges, clearGroup, dashSeg, fat, lineSeg } from './geometry.js';
 import { pv } from './loop.js';
@@ -206,6 +207,16 @@ export function highlight() {
           true,
         ),
       );
+    }
+    setLabels([]);
+    return;
+  }
+  if (app.sel && app.sel.kind === 'line') {
+    const q = linesOf(app.S, app.G).find((o) => o.key === app.sel.key),
+      E = [];
+    if (q) {
+      boxEdges(E, deckBox(q));
+      app.selG.add(lineSeg(E, C.rule, 1, true));
     }
     setLabels([]);
     return;

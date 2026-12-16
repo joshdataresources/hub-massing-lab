@@ -8,6 +8,7 @@ import { ocam, renderer } from '../scene/renderer.js';
 import { save } from '../state/save.js';
 import { ghosting } from '../state/selection.js';
 import { customTap, lotSel } from './building.js';
+import { dropDrag, lineAt, lineTool, selectLine, slack, tapLine } from './lines.js';
 import { stationAt } from './station.js';
 import { paintAt, paintSeen } from './zones.js';
 import { card } from '../ui/building-card.js';
@@ -57,12 +58,23 @@ export function castAt(e, y) {
 
 export function pick(e) {
   if (app.S.tool === 'zone' || app.S.tool === 'view') return;
-  const { bld, g } = cast(e);
+  const rc = cast(e),
+    { bld, g } = rc;
   if (app.S.tool === 'custom') {
     customTap(bld, g);
     return;
   }
   if (app.S.tool === 'inspect') {
+    const ln = lineAt(e, slack(e), rc);
+    if (ln) {
+      selectLine(ln);
+      if (app.lastGh) rebuild();
+      else {
+        highlight();
+        card();
+      }
+      return;
+    }
     if (bld) {
       if (bld.type === 'ind')
         app.sel =
@@ -165,15 +177,22 @@ export function pick(e) {
     return;
   }
   if (app.S.tool === 'street') {
-    if (!g) return;
+    const ln = lineTool() && lineAt(e, slack(e), rc);
+    if (ln) {
+      tapLine(ln);
+      return;
+    }
     const { ai, sj } = nearStreet(g.x, g.z);
     if (app.streetMode) {
       const key = ai >= 0 ? 'a' + ai : sj >= 0 ? 's' + sj : null;
       if (key) {
-        app.S.elev = app.S.elev || {};
-        if (app.S.elev[key] === app.streetMode) delete app.S.elev[key];
-        else app.S.elev[key] = app.streetMode;
-        rebuild();
+        // a tap on the street under a line counts as a tap on the line
+        if ((app.S.elev = app.S.elev || {})[key]) tapLine({ key, kind: app.S.elev[key] });
+        else {
+          app.S.elev[key] = app.streetMode;
+          selectLine({ key });
+          rebuild();
+        }
       }
       return;
     }
@@ -248,6 +267,10 @@ export function init2() {
         save();
         return;
       }
+    }
+    if (dropDrag()) {
+      app.down = null;
+      return;
     }
     if (!app.down) return;
     const dx = e.clientX - app.down[0],

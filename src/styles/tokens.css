@@ -59,6 +59,10 @@
   --lane: light-dark(#e2e8f0, #a3a3a3);
   /* the ties under the rails */
   --tie: light-dark(#4b5563, #2e2e2e);
+  /* the ferry: its body, its blue bands and its windows */
+  --ferry: light-dark(#f1f5f9, #c9ced6);
+  --ferryB: light-dark(#23367a, #2f4aa8);
+  --ferryG: light-dark(#5b7083, #1f2a35);
   --zx: light-dark(#0f172a, #ffffff);
   --zi: #06b6d4;
   --f1: #10b981;

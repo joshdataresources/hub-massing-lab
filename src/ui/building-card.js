@@ -2,6 +2,7 @@ import { app } from '../app.js';
 import { railAt } from '../layout/decks.js';
 import { blockHasEmpty, emptyBlock, fillBlock, isE, moveBy, readGroups, setBo, setLots } from '../layout/groups.js';
 import { autoZones } from '../layout/hub.js';
+import { setEnd } from '../layout/lines.js';
 import { shopTypes } from '../rules/storefronts.js';
 import { rebuild } from '../scene/build.js';
 import { highlight } from '../scene/highlight.js';
@@ -9,6 +10,7 @@ import { FN, SF, SFN, TYPES, ZCOL, ZN } from '../state/catalog.js';
 import { save } from '../state/save.js';
 import { selList } from '../state/selection.js';
 import { buildOnLot } from '../tools/building.js';
+import { LINE_NAME, lineOf, lineWhere, removeLine } from '../tools/lines.js';
 import { $, clamp, fmt } from '../util.js';
 import { dock } from './dock.js';
 
@@ -106,7 +108,7 @@ export function card() {
       return card();
     }
     const up = q[2] === 'e',
-      on = railAt(app.S.elev, q);
+      on = railAt(app.S.elev, q, app.S.elevEnds);
     el.innerHTML = `<h3>Station ${app.sel.idx + 1}</h3><p class="where">Drag the pin to move it. It snaps to the nearest intersection. ${app.S.stations.length > 1 ? `There are ${app.S.stations.length} stations. The hub center sits between them unless you moved it.` : ''}</p><label class="chk"><input type="checkbox" id="stEl" ${up ? 'checked' : ''}>Elevated</label>${up ? `<p class="note chkn" id="stElN">${on ? `It sits on the elevated rail line along this ${on[0] === 'a' ? 'avenue' : 'street'}.` : 'No elevated rail line runs through this corner yet. Add one with Features.'}</p>` : ''}<label class="chk"><input type="checkbox" id="rf" ${app.S.ringFollow ? 'checked' : ''}>Rings follow the pins</label>${app.S.stations.length > 1 ? '<div class="btns"><button class="btn" id="rmst">Remove this station</button></div>' : ''}`;
     $('rf').onchange = (e) => {
       app.S.ringFollow = e.target.checked;
@@ -123,6 +125,26 @@ export function card() {
         if (app.S.ringFollow && app.S.centerAuto) autoZones('follow');
         rebuild();
       };
+    return;
+  }
+  if (app.sel && app.sel.kind === 'line') {
+    const q = lineOf(app.sel.key);
+    if (!q) {
+      app.sel = null;
+      return card();
+    }
+    const half = (q.isA ? app.G.Z : app.G.W) / 2,
+      edges = q.a0 === -half && q.a1 === half,
+      own = app.S.stations.filter((o) => railAt({ [q.key]: q.kind }, o, app.S.elevEnds)),
+      up = own.filter((o) => o[2] === 'e').length;
+    el.innerHTML = `<h3>${LINE_NAME[q.kind]}</h3><p class="where">${lineWhere(q)}. ${fmt(q.a1 - q.a0)} ft long${edges ? ', edge to edge' : ''}.</p><p class="note" style="margin:0 0 6px">Drag the line to move it to another ${q.isA ? 'avenue' : 'street'}.${own.length ? ` Its ${own.length > 1 ? 'stations move' : 'station moves'} with it.` : ''} Drag the white dot at either end to change its length.</p><div class="btns">${edges ? '' : '<button class="btn" id="lnFull">Run edge to edge</button>'}<button class="btn" id="lnDel">Remove this line</button></div>${up ? `<p class="note">Removing it brings its elevated ${up > 1 ? 'stations' : 'station'} down to the ground.</p>` : ''}`;
+    if ($('lnFull'))
+      $('lnFull').onclick = () => {
+        setEnd(app.S, q.key, 0, null);
+        setEnd(app.S, q.key, 1, null);
+        rebuild();
+      };
+    $('lnDel').onclick = () => removeLine(q.key);
     return;
   }
   if (app.sel && app.sel.kind === 'center') {
@@ -189,7 +211,7 @@ export function card() {
     return;
   }
   if (app.S.tool === 'street' && app.streetMode) {
-    el.innerHTML = `<h3>${app.streetMode === 'rail' ? 'Elevated rail' : 'Elevated highway'}</h3><p class="where">Tap an avenue or street to add or remove it. The structure is schematic. Its heights are under Lots and streets. Zoning next to it does not change yet.</p>`;
+    el.innerHTML = `<h3>${app.streetMode === 'rail' ? 'Elevated rail' : 'Elevated highway'}</h3><p class="where">Tap an avenue or street to add a line. Drag a line to move it, or drag the dots at its ends to change its length. Tap a line again to remove it. The structure is schematic. Its heights are under Lots and streets. Zoning next to it does not change yet.</p>`;
     return;
   }
   if (app.S.tool === 'street') {

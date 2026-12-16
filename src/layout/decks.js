@@ -33,7 +33,17 @@ export function railDeck(w) {
   return { tracks: [-0.24 * w, 0.24 * w], gauge: 0.16 * w, tie: 0.27 * w };
 }
 
-/** The elevated rail line a station's corner is on: its avenue, else its street, else null. */
-export function railAt(elev, q) {
-  return [`a${q[0]}`, `s${q[1]}`].find((key) => (elev || {})[key] === 'rail') || null;
+/** An elevated station, in ft: its length, and how far its platforms and roof stand over the deck height. A look. */
+export const PLATFORM = { len: 240, up: 9, roof: 20 };
+
+/**
+ * The elevated rail line a station's corner is on: its avenue, else its street, else null. ends says where the
+ * shorter lines stop (layout/lines.js).
+ */
+export function railAt(elev, q, ends) {
+  const on = (key, f) => {
+    const [lo, hi] = (ends || {})[key] || [];
+    return (elev || {})[key] === 'rail' && f >= (lo ?? 0) && f <= (hi ?? Infinity);
+  };
+  return on(`a${q[0]}`, q[1]) ? `a${q[0]}` : on(`s${q[1]}`, q[0]) ? `s${q[1]}` : null;
 }
